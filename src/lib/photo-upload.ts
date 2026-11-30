@@ -1,3 +1,4 @@
+import * as ImageManipulator from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
 import { sha256 } from "@noble/hashes/sha2.js";
 import { apiFetch, ApiError } from "./api";
@@ -10,49 +11,63 @@ export interface PickedPhoto {
   mimeType: string;
   byteSize: number;
   fileName: string;
+  /** When the shutter was pressed, ISO 8601. Sent as-is, never replaced by upload time. */
+  capturedAt: string;
 }
+
+/** Longest side after resizing. Enough to see a scratch, small enough for a depot's mobile signal. */
+export const MAX_PHOTO_EDGE = 1600;
+const JPEG_QUALITY = 0.7;
 
 /**
- * The library picker, not the live camera — maps to a real
- * `<input type="file">` on web (the only target testable on this dev
- * machine, no physical device), and is a perfectly legitimate primary
- * path on native too, not just a testing compromise: plenty of real
- * fleet apps let a driver pick an existing photo, not just shoot one
- * live. A dedicated camera capture button can be added later without
- * touching anything downstream of this function — uploadPhoto() only
- * needs the same {uri, base64, mimeType, byteSize} shape however it
- * was obtained.
+ * Evidence photos come from the camera, at the moment they are taken
+ * (issue fleetly#11). The app used the photo library before, so a
+ * driver could hand in a photo from yesterday as the condition of the
+ * van today, and `capturedAt` was stamped at upload time.
+ *
+ * The photo is resized and re-encoded on the device before upload
+ * (docs/product-brief.md §10: "compressed on the mobile device before
+ * upload"), which also strips the library's original metadata.
+ *
+ * On web (development only, no physical device here) expo-image-picker
+ * turns launchCameraAsync into a file input with `capture`, which is
+ * the closest the browser offers.
  */
-export async function pickPhoto(): Promise<PickedPhoto | null> {
-  const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+export async function takePhoto(): Promise<PickedPhoto | null> {
+  const permission = await ImagePicker.requestCameraPermissionsAsync();
   if (!permission.granted) {
-    throw new Error("Photo library access is needed to add photos.");
+    throw new Error("Camera access is needed to take the photos. Allow it in your phone's settings.");
   }
-
-  const result = await ImagePicker.launchImageLibraryAsync({
+  const result = await ImagePicker.launchCameraAsync({
     mediaTypes: ["images"],
-    quality: 0.7,
+    quality: 1,
+    exif: false,
+  });
+  const capturedAt = new Date().toISOString();
+  if (result.canceled || !result.assets[0]) return null;
+  const asset = result.assets[0];
+
+  const longest = Math.max(asset.width ?? 0, asset.height ?? 0);
+  const actions =
+    longest > MAX_PHOTO_EDGE
+      ? [{ resize: (asset.width ?? 0) >= (asset.height ?? 0) ? { width: MAX_PHOTO_EDGE } : { height: MAX_PHOTO_EDGE } }]
+      : [];
+  const resized = await ImageManipulator.manipulateAsync(asset.uri, actions, {
+    compress: JPEG_QUALITY,
+    format: ImageManipulator.SaveFormat.JPEG,
     base64: true,
   });
-  if (result.canceled || !result.assets[0]) return null;
-
-  const asset = result.assets[0];
-  if (!asset.base64) {
-    throw new Error("Could not read this photo. Try a different one.");
+  if (!resized.base64) {
+    throw new Error("Could not read this photo. Take it again.");
   }
-  const mimeType = asset.mimeType ?? "image/jpeg";
   return {
-    uri: asset.uri,
-    base64: asset.base64,
-    mimeType,
-    byteSize: asset.fileSize ?? Math.ceil((asset.base64.length * 3) / 4),
-    fileName: asset.fileName ?? `${photoTypeFallbackName(mimeType)}`,
+    uri: resized.uri,
+    base64: resized.base64,
+    mimeType: "image/jpeg",
+    byteSize: Math.floor((resized.base64.length * 3) / 4) - (resized.base64.endsWith("==") ? 2 : resized.base64.endsWith("=") ? 1 : 0),
+    fileName: `photo-${Date.parse(capturedAt)}.jpg`,
+    capturedAt,
   };
-}
-
-function photoTypeFallbackName(mimeType: string): string {
-  const extension = mimeType.split("/")[1] ?? "jpg";
-  return `photo-${Date.now()}.${extension}`;
 }
 
 /** Node's Buffer (polyfilled — see src/lib/polyfills.ts) decodes base64 identically on native and web. */
@@ -95,7 +110,7 @@ export async function uploadPhoto(
         byteSize: bytes.byteLength,
         checksum,
         originalFilename: photo.fileName,
-        capturedAt: new Date().toISOString(),
+        capturedAt: photo.capturedAt,
       },
     },
   );
@@ -144,7 +159,7 @@ export async function uploadDamagePhoto(
         byteSize: bytes.byteLength,
         checksum,
         originalFilename: photo.fileName,
-        capturedAt: new Date().toISOString(),
+        capturedAt: photo.capturedAt,
       },
     },
   );

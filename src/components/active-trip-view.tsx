@@ -6,7 +6,7 @@ import { Spacing } from "@/constants/theme";
 import { useTheme } from "@/hooks/use-theme";
 import { ApiError } from "@/lib/api";
 import { endTrip, listTripPhotos, TripPhotoSummary, TripSummary } from "@/lib/trips";
-import { pickPhoto, uploadPhoto, PhotoType } from "@/lib/photo-upload";
+import { takePhoto, uploadPhoto, PhotoType } from "@/lib/photo-upload";
 import { ReportDamageView } from "@/components/report-damage-view";
 import { ReportIncidentView } from "@/components/report-incident-view";
 import { MyDocumentsView } from "@/components/my-documents-view";
@@ -72,9 +72,9 @@ export function ActiveTripView({ trip, onEnded }: { trip: TripSummary; onEnded: 
     setSlotErrors((s) => ({ ...s, [type]: undefined }));
     let photo;
     try {
-      photo = await pickPhoto();
+      photo = await takePhoto();
     } catch (err) {
-      setSlotErrors((s) => ({ ...s, [type]: err instanceof Error ? err.message : "Could not open the photo picker." }));
+      setSlotErrors((s) => ({ ...s, [type]: err instanceof Error ? err.message : "Could not open the camera." }));
       return;
     }
     if (!photo) return; // driver cancelled
