@@ -27,6 +27,7 @@ function AppGate() {
     );
   }
   if (status === "needs-enroll") return <EnrollScreen />;
+  if (status === "signed-out") return <EnrollScreen mode="sign-in" />;
   if (status === "pending-approval") return <PendingApprovalScreen />;
   return <Slot />;
 }

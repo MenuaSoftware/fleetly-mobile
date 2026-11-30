@@ -21,8 +21,9 @@ import { useTheme } from "@/hooks/use-theme";
  * untouched by either route — it only ever needed the raw token
  * string, however it was obtained.
  */
-export function EnrollScreen() {
-  const { enroll, errorMessage } = useAuth();
+export function EnrollScreen({ mode = "enroll" }: { mode?: "enroll" | "sign-in" }) {
+  const { enroll, signIn, unlinkDevice, errorMessage } = useAuth();
+  const isSignIn = mode === "sign-in";
   const [badgeToken, setBadgeToken] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isScanning, setIsScanning] = useState(false);
@@ -30,7 +31,7 @@ export function EnrollScreen() {
 
   async function submitToken(token: string) {
     setIsSubmitting(true);
-    await enroll(token);
+    await (isSignIn ? signIn(token) : enroll(token));
     setIsSubmitting(false);
   }
 
@@ -55,11 +56,12 @@ export function EnrollScreen() {
           Fleetly
         </ThemedText>
         <ThemedText type="subtitle" style={styles.subtitle}>
-          Set up this phone
+          {isSignIn ? "Sign in" : "Set up this phone"}
         </ThemedText>
         <ThemedText themeColor="textSecondary" style={styles.hint}>
-          Scan the QR code on your badge, or enter the code your
-          dispatcher gave you.
+          {isSignIn
+            ? "This phone is still yours. Scan your badge to sign in."
+            : "Scan the QR code on your badge, or enter the code your dispatcher gave you."}
         </ThemedText>
 
         {isScanning ? (
@@ -132,6 +134,20 @@ export function EnrollScreen() {
             <ThemedText style={styles.buttonTextSecondary}>Continue</ThemedText>
           )}
         </Pressable>
+
+        {isSignIn && (
+          <Pressable
+            testID="unlink-device"
+            accessibilityRole="button"
+            onPress={unlinkDevice}
+            disabled={isSubmitting}
+            style={({ pressed }) => [styles.linkButton, pressed && styles.pressed]}
+          >
+            <ThemedText themeColor="textSecondary" type="small">
+              Not your phone any more? Unlink it
+            </ThemedText>
+          </Pressable>
+        )}
       </SafeAreaView>
     </ThemedView>
   );
@@ -165,6 +181,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   buttonSecondary: { borderWidth: 1, backgroundColor: "transparent" },
+  linkButton: { alignItems: "center", paddingVertical: Spacing.three, minHeight: 44 },
   pressed: { opacity: 0.6 },
   buttonDisabled: { opacity: 0.6 },
   buttonText: { color: "#fff", fontWeight: "600", fontSize: 16 },
