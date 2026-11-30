@@ -16,6 +16,7 @@ import { Spacing } from "@/constants/theme";
 import { useTheme } from "@/hooks/use-theme";
 import { ApiError } from "@/lib/api";
 import { reportDamage, DamageView } from "@/lib/damage";
+import { useIdempotencyKey } from "@/lib/idempotency";
 import { pickPhoto, uploadDamagePhoto } from "@/lib/photo-upload";
 
 const VIEWS: { value: DamageView; label: string }[] = [
@@ -68,6 +69,9 @@ export function ReportDamageView({
   const [note, setNote] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Reused on every retry of this report, so a queued or retried
+  // report never lands twice; see useIdempotencyKey().
+  const reportKey = useIdempotencyKey();
   // Set once the damage row itself is created for the closing phase —
   // from that point on there's no more "cancel": the report is already
   // real server-side, only its required photo is still missing. This
@@ -116,7 +120,9 @@ export function ReportDamageView({
         // which is what the register is.
         reportedPhase: tripId ? phase : undefined,
         note: note.trim() || undefined,
+        idempotencyKey: reportKey.current(),
       });
+      reportKey.done();
       if (phase === "closing") {
         // Move into the mandatory photo stage rather than finishing —
         // the report already exists server-side at this point.

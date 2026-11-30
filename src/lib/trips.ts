@@ -1,5 +1,4 @@
 import { apiFetch } from "./api";
-import { randomUUID } from "./uuid";
 
 export interface VehicleInfo {
   id: string;
@@ -43,31 +42,32 @@ export async function getMyActiveTrip(driverId: string): Promise<TripSummary | n
   return trips.find((t) => t.driverId === driverId) ?? trips[0] ?? null;
 }
 
+/** `idempotencyKey`: one per logical attempt, reused on retry. See useIdempotencyKey(). */
 export function startTrip(input: {
   vehicleId: string;
   startOdometer: number;
   acknowledgedDamageIds?: string[];
+  idempotencyKey: string;
 }): Promise<{ id: string; state: "active"; startedAt: string }> {
   return apiFetch(`/trips`, {
     method: "POST",
     body: {
       ...input,
       clientTime: new Date().toISOString(),
-      idempotencyKey: randomUUID(),
     },
   });
 }
 
+/** `idempotencyKey`: one per logical attempt, reused on retry. See useIdempotencyKey(). */
 export function endTrip(
   tripId: string,
-  input: { vehicleId: string; endOdometer: number; acknowledgedDamageIds?: string[] },
+  input: { vehicleId: string; endOdometer: number; acknowledgedDamageIds?: string[]; idempotencyKey: string },
 ): Promise<{ id: string; state: "completed"; endedAt: string; distance: number }> {
   return apiFetch(`/trips/${tripId}/end`, {
     method: "POST",
     body: {
       ...input,
       clientTime: new Date().toISOString(),
-      idempotencyKey: randomUUID(),
     },
   });
 }

@@ -5,6 +5,7 @@ import { ThemedView } from "@/components/themed-view";
 import { Spacing } from "@/constants/theme";
 import { useTheme } from "@/hooks/use-theme";
 import { ApiError } from "@/lib/api";
+import { useIdempotencyKey } from "@/lib/idempotency";
 import { endTrip, listTripPhotos, TripPhotoSummary, TripSummary } from "@/lib/trips";
 import { pickPhoto, uploadPhoto, PhotoType } from "@/lib/photo-upload";
 import { ReportDamageView } from "@/components/report-damage-view";
@@ -27,6 +28,8 @@ export function ActiveTripView({ trip, onEnded }: { trip: TripSummary; onEnded: 
   const [reportingIncident, setReportingIncident] = useState(false);
   const [viewingDocuments, setViewingDocuments] = useState(false);
   const [incidentJustReported, setIncidentJustReported] = useState(false);
+  // Reused on every retry of ending this trip; see useIdempotencyKey().
+  const endKey = useIdempotencyKey();
   // Damage reported at the closing check, unlike the mid-route button
   // above: docs/trip-state-machine.md gates it exactly like the four end
   // photos, and report-damage-view.tsx's "closing" phase only calls
@@ -98,7 +101,12 @@ export function ActiveTripView({ trip, onEnded }: { trip: TripSummary; onEnded: 
     setIsEnding(true);
     setEndError(null);
     try {
-      await endTrip(trip.id, { vehicleId: trip.vehicleId, endOdometer });
+      await endTrip(trip.id, {
+        vehicleId: trip.vehicleId,
+        endOdometer,
+        idempotencyKey: endKey.current(),
+      });
+      endKey.done();
       onEnded();
     } catch (err) {
       setEndError(err instanceof ApiError ? err.message : "Could not end the trip.");

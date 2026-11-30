@@ -5,6 +5,7 @@ import { ThemedView } from "@/components/themed-view";
 import { Spacing } from "@/constants/theme";
 import { useTheme } from "@/hooks/use-theme";
 import { ApiError } from "@/lib/api";
+import { useIdempotencyKey } from "@/lib/idempotency";
 import { reportIncident, IncidentType } from "@/lib/incidents";
 
 const TYPES: { value: IncidentType; label: string; hint: string }[] = [
@@ -33,13 +34,15 @@ export function ReportIncidentView({
   const [note, setNote] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const reportKey = useIdempotencyKey();
 
   async function handleSubmit() {
     if (!note.trim()) return;
     setIsSubmitting(true);
     setError(null);
     try {
-      await reportIncident({ type, vehicleId, tripId, note: note.trim() });
+      await reportIncident({ type, vehicleId, tripId, note: note.trim(), idempotencyKey: reportKey.current() });
+      reportKey.done();
       onDone();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Could not report this incident.");
