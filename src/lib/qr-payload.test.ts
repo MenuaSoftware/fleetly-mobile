@@ -93,3 +93,17 @@ describe("parseScannedCode", () => {
     });
   });
 });
+
+describe("scanner codes (fleetly#17)", () => {
+  const id = "33333333-3333-4333-8333-333333333333";
+  it("accepts a fleetly:scanner: code and a bare scanner id", () => {
+    expect(parseScannedCode(`fleetly:scanner:${id}`, "scanner")).toEqual({ ok: true, value: id });
+    expect(parseScannedCode(id, "scanner")).toEqual({ ok: true, value: id });
+  });
+  it("tells the driver they scanned a vehicle where a scanner was asked", () => {
+    expect(parseScannedCode(`fleetly:vehicle:${id}`, "scanner")).toEqual({
+      ok: false,
+      message: "That's a vehicle code. Scan the scanner code instead.",
+    });
+  });
+});

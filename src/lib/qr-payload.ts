@@ -6,6 +6,7 @@
  *
  *   fleetly:badge:<raw badge token>
  *   fleetly:vehicle:<vehicle uuid>
+ *   fleetly:scanner:<scanner uuid>
  *
  * Namespaced rather than bare so a driver who scans the wrong sticker
  * gets told what happened ("that's a vehicle code, not a badge")
@@ -20,7 +21,7 @@
  * existed.
  */
 
-export type ScanKind = "badge" | "vehicle";
+export type ScanKind = "badge" | "vehicle" | "scanner";
 
 export type ParsedScan =
   | { ok: true; value: string }
@@ -29,6 +30,7 @@ export type ParsedScan =
 const PREFIX: Record<ScanKind, string> = {
   badge: "fleetly:badge:",
   vehicle: "fleetly:vehicle:",
+  scanner: "fleetly:scanner:",
 };
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -37,6 +39,7 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const LABEL: Record<ScanKind, string> = {
   badge: "badge",
   vehicle: "vehicle",
+  scanner: "scanner",
 };
 
 /**
@@ -79,10 +82,10 @@ export function parseScannedCode(raw: string, expected: ScanKind): ParsedScan {
     };
   }
 
-  if (expected === "vehicle" && !UUID_RE.test(value)) {
+  if ((expected === "vehicle" || expected === "scanner") && !UUID_RE.test(value)) {
     return {
       ok: false,
-      message: "That doesn't look like a Fleetly vehicle code.",
+      message: `That doesn't look like a Fleetly ${LABEL[expected]} code.`,
     };
   }
 

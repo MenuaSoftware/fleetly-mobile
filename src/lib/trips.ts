@@ -33,6 +33,17 @@ export interface TripPhotoSummary {
   uploadedAt: string | null;
 }
 
+export interface ScannerInfo {
+  id: string;
+  label: string;
+  status: "active" | "retired";
+}
+
+/** scanner.controller.ts's get(): any driver may look up a scanner they scanned. */
+export function getScanner(scannerId: string): Promise<ScannerInfo> {
+  return apiFetch<ScannerInfo>(`/scanners/${scannerId}`);
+}
+
 /** vehicle.controller.ts's get() — @Authenticated(), not @StaffOnly(), so a driver can call it directly. */
 export function getVehicle(vehicleId: string): Promise<VehicleInfo> {
   return apiFetch<VehicleInfo>(`/vehicles/${vehicleId}`);
@@ -53,6 +64,8 @@ export function startTrip(input: {
   vehicleId: string;
   startOdometer: number;
   acknowledgedDamageIds?: string[];
+  /** The scanner taken along, if any (fleetly#17). */
+  scannerId?: string;
 }): Promise<{ id: string; state: "active"; startedAt: string }> {
   return apiFetch(`/trips`, {
     method: "POST",
