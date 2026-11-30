@@ -16,6 +16,7 @@ import { Spacing } from "@/constants/theme";
 import { useTheme } from "@/hooks/use-theme";
 import { ApiError } from "@/lib/api";
 import { reportDamage, DamageView } from "@/lib/damage";
+import { enqueue } from "@/lib/upload-queue";
 import { useIdempotencyKey } from "@/lib/idempotency";
 import { pickPhoto, uploadDamagePhoto } from "@/lib/photo-upload";
 
@@ -106,6 +107,34 @@ export function ReportDamageView({
     if (!position) return;
     setIsSubmitting(true);
     setError(null);
+    // Mid-route damage is the one report the brief lets wait for signal
+    // (§9, §17): stored on the phone first, sent when there is a
+    // connection, never blocking the driver. Opening damage is needed
+    // right away (its id goes into the confirmation) and closing damage
+    // gates ending the trip, so those two still go straight out.
+    if (phase === "mid_route" && tripId) {
+      try {
+        await enqueue({
+          kind: "damage-report",
+          vehicleId,
+          input: {
+            view,
+            positionX: position.x,
+            positionY: position.y,
+            tripId,
+            reportedPhase: "mid_route",
+            note: note.trim() || undefined,
+            capturedAt: new Date().toISOString(),
+          },
+        });
+        onDone();
+      } catch {
+        setError("Could not save this report on the phone. Try again.");
+      } finally {
+        setIsSubmitting(false);
+      }
+      return;
+    }
     try {
       const report = await reportDamage(vehicleId, {
         view,

@@ -11,6 +11,7 @@ import { pickPhoto, uploadPhoto, PhotoType } from "@/lib/photo-upload";
 import { ReportDamageView } from "@/components/report-damage-view";
 import { ReportIncidentView } from "@/components/report-incident-view";
 import { MyDocumentsView } from "@/components/my-documents-view";
+import { QueueStatus } from "@/components/queue-status";
 
 const PHOTO_TYPES: { type: PhotoType; label: string }[] = [
   { type: "front", label: "Front" },
@@ -196,9 +197,10 @@ export function ActiveTripView({ trip, onEnded }: { trip: TripSummary; onEnded: 
       </ThemedView>
       {damageJustReported && (
         <ThemedText themeColor="textSecondary" type="small" style={styles.hint}>
-          Damage reported — your dispatcher can see it.
+          Damage saved. It reaches your dispatcher as soon as there is signal.
         </ThemedText>
       )}
+      <QueueStatus />
       {incidentJustReported && (
         <ThemedText themeColor="textSecondary" type="small" style={styles.hint}>
           Incident sent to your dispatcher.
