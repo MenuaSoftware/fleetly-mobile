@@ -1,56 +1,36 @@
-# Welcome to your Expo app 👋
+# Fleetly mobile
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+De app voor chauffeurs: inschrijven met de badge, voertuig scannen, schaderegister bevestigen, rit starten, schade en incidenten melden, documenten bekijken, rit afsluiten met vier foto's. Expo SDK 54 met Expo Router. Praat alleen met de Fleetly-API en, voor het verversen van de sessie, met Supabase Auth.
 
-## Get started
+De productbrief, de architectuur en de API staan in het repo `fleetly` (hier verwacht als `../fleetly`).
 
-1. Install dependencies
+## Lokaal starten
 
-   ```bash
-   npm install
+1. Start in `../fleetly` de lokale Supabase-stack en de API (`npm run start:dev`, poort 3001).
+2. Hier: maak `.env.local` (zie `.env.example`):
+
+   ```
+   EXPO_PUBLIC_API_URL=http://<IP van je computer>:3001/api/v1
+   EXPO_PUBLIC_SUPABASE_AUTH_URL=http://<IP van je computer>:54321/auth/v1
+   EXPO_PUBLIC_SUPABASE_ANON_KEY=<publishable of anon key uit `npx supabase status`>
    ```
 
-2. Start the app
+   Op een gsm is `localhost` de gsm zelf: gebruik het IP-adres van je computer in hetzelfde wifi.
 
-   ```bash
-   npx expo start
-   ```
+3. `npm install`, dan `npx expo start`.
 
-In the output, you'll find options to open the app in a
+Een chauffeur kan pas inloggen als een dispatcher in het admin-panel zijn toestel goedkeurt.
 
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
+## Controleren
 
 ```bash
-npm run reset-project
+npm run lint
+npx tsc --noEmit
+npm test
 ```
 
-This command will move the starter code to the **app-example** directory and create a blank **app** directory where you can start developing.
+Pakketten voor de app installeer je met `npx expo install`, zodat de versie bij de SDK past.
 
-### Other setup steps
+## Online
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
-
-## Learn more
-
-To learn more about developing your project with Expo, look at the following resources:
-
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
-
-## Join the community
-
-Join our community of developers creating universal apps.
-
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+Tegen staging: zet de drie variabelen hierboven op de adressen uit `../fleetly/docs/setup.md`, stap 6. Builds voor TestFlight en Google Play komen later via EAS.
