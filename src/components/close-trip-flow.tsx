@@ -6,7 +6,7 @@ import { ReportDamageView } from "@/components/report-damage-view";
 import { ThemedText } from "@/components/themed-text";
 import { ThemedView } from "@/components/themed-view";
 import { VehicleDamageRegister } from "@/components/vehicle-damage-register";
-import { Spacing } from "@/constants/theme";
+import { Spacing, Radius, BUTTON_HEIGHT } from "@/constants/theme";
 import { useTheme } from "@/hooks/use-theme";
 import { ApiError } from "@/lib/api";
 import { useIdempotencyKey } from "@/lib/idempotency";
@@ -14,7 +14,7 @@ import { takePhoto, PhotoType } from "@/lib/photo-upload";
 import { discardJob, enqueue, type QueuedJob } from "@/lib/upload-queue";
 import { useUploadQueue } from "@/lib/use-upload-queue";
 import { parseScannedCode } from "@/lib/qr-payload";
-import { odometerWarning } from "@/lib/odometer";
+import { formatKm, odometerWarning } from "@/lib/odometer";
 import { endTrip, getVehicle, listTripPhotos, TripPhotoSummary, TripSummary, VehicleInfo } from "@/lib/trips";
 
 const PHOTO_TYPES: { type: PhotoType; label: string }[] = [
@@ -286,7 +286,7 @@ export function CloseTripFlow({
                 placeholderTextColor={theme.textSecondary}
                 autoCapitalize="none"
                 autoCorrect={false}
-                style={[styles.input, { color: theme.text, borderColor: theme.backgroundSelected }]}
+                style={[styles.input, { color: theme.text, borderColor: theme.backgroundSelected, backgroundColor: theme.backgroundElement }]}
               />
               <SecondaryButton
                 testID="close-confirm-vehicle"
@@ -302,7 +302,7 @@ export function CloseTripFlow({
       {step === "odometer" && (
         <>
           <ThemedText themeColor="textSecondary" style={styles.hint}>
-            What is the odometer reading now? You started at {trip.startOdometer} km.
+            What is the odometer reading now? You started at {formatKm(trip.startOdometer)}.
           </ThemedText>
           <TextInput
             value={odometer}
@@ -310,7 +310,7 @@ export function CloseTripFlow({
             placeholder="Closing odometer (km)"
             placeholderTextColor={theme.textSecondary}
             keyboardType="number-pad"
-            style={[styles.input, { color: theme.text, borderColor: theme.backgroundSelected }]}
+            style={[styles.input, { color: theme.text, borderColor: theme.backgroundSelected, backgroundColor: theme.backgroundElement }]}
           />
           {odometerWarningText && (
             <ThemedView type="backgroundElement" style={styles.warningCard}>
@@ -438,7 +438,7 @@ function PrimaryButton({
         pressed && styles.pressed,
       ]}
     >
-      {busy ? <ActivityIndicator color="#fff" /> : <ThemedText style={styles.buttonText}>{label}</ThemedText>}
+      {busy ? <ActivityIndicator color="#fff" /> : <ThemedText type="button">{label}</ThemedText>}
     </Pressable>
   );
 }
@@ -472,11 +472,11 @@ const styles = StyleSheet.create({
   container: { flexGrow: 1, padding: Spacing.four, gap: Spacing.two, justifyContent: "center" },
   title: { textAlign: "center" },
   hint: { textAlign: "center", marginBottom: Spacing.two },
-  warningCard: { borderRadius: Spacing.three, padding: Spacing.three, gap: Spacing.one, marginBottom: Spacing.two },
+  warningCard: { borderRadius: Radius.card, padding: Spacing.three, gap: Spacing.one, marginBottom: Spacing.two },
   warningButton: { minHeight: 48, alignItems: "center", justifyContent: "center", paddingVertical: Spacing.two },
   input: {
     borderWidth: 1,
-    borderRadius: Spacing.three,
+    borderRadius: Radius.field,
     paddingHorizontal: Spacing.three,
     paddingVertical: Spacing.three,
     fontSize: 16,
@@ -487,21 +487,20 @@ const styles = StyleSheet.create({
     flexBasis: "47%",
     flexGrow: 1,
     borderWidth: 2,
-    borderRadius: Spacing.three,
+    borderRadius: Radius.card,
     paddingVertical: Spacing.four,
     alignItems: "center",
     justifyContent: "center",
     minHeight: 88,
   },
   button: {
-    borderRadius: Spacing.three,
+    borderRadius: Radius.control,
     paddingVertical: Spacing.three,
-    minHeight: 48,
+    minHeight: BUTTON_HEIGHT,
     alignItems: "center",
     justifyContent: "center",
   },
   buttonDisabled: { opacity: 0.6 },
-  buttonText: { color: "#fff", fontWeight: "600", fontSize: 16 },
   secondaryButton: { alignItems: "center", paddingVertical: Spacing.three, minHeight: 44 },
   pressed: { opacity: 0.8 },
 });

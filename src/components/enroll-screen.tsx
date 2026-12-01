@@ -6,7 +6,7 @@ import { QrScanner } from "@/components/qr-scanner";
 import { ThemedText } from "@/components/themed-text";
 import { ThemedView } from "@/components/themed-view";
 import { useAuth } from "@/lib/auth-context";
-import { Spacing } from "@/constants/theme";
+import { Spacing, Radius, BUTTON_HEIGHT, FontFamily } from "@/constants/theme";
 import { useTheme } from "@/hooks/use-theme";
 
 /**
@@ -84,7 +84,7 @@ export function EnrollScreen({ mode = "enroll" }: { mode?: "enroll" | "sign-in" 
                 pressed && styles.pressed,
               ]}
             >
-              <ThemedText style={styles.buttonText}>Scan badge</ThemedText>
+              <ThemedText type="button">Scan badge</ThemedText>
             </Pressable>
             <OrDivider label="or enter it by hand" />
           </>
@@ -100,7 +100,7 @@ export function EnrollScreen({ mode = "enroll" }: { mode?: "enroll" | "sign-in" 
           editable={!isSubmitting}
           style={[
             styles.input,
-            { color: theme.text, borderColor: theme.backgroundSelected },
+            { color: theme.text, borderColor: theme.backgroundSelected, backgroundColor: theme.backgroundElement },
           ]}
         />
 
@@ -166,7 +166,7 @@ const styles = StyleSheet.create({
   hint: { textAlign: "center", marginBottom: Spacing.three },
   input: {
     borderWidth: 1,
-    borderRadius: Spacing.three,
+    borderRadius: Radius.field,
     paddingHorizontal: Spacing.three,
     paddingVertical: Spacing.three,
     fontSize: 16,
@@ -174,8 +174,8 @@ const styles = StyleSheet.create({
   },
   error: { textAlign: "center", marginBottom: Spacing.two },
   button: {
-    minHeight: 48,
-    borderRadius: Spacing.three,
+    minHeight: BUTTON_HEIGHT,
+    borderRadius: Radius.control,
     paddingVertical: Spacing.three,
     alignItems: "center",
     justifyContent: "center",
@@ -184,7 +184,6 @@ const styles = StyleSheet.create({
   linkButton: { alignItems: "center", paddingVertical: Spacing.three, minHeight: 44 },
   pressed: { opacity: 0.6 },
   buttonDisabled: { opacity: 0.6 },
-  buttonText: { color: "#fff", fontWeight: "600", fontSize: 16 },
   /** Inherits ThemedText's own foreground — the filled button's white would vanish on this one. */
-  buttonTextSecondary: { fontWeight: "600", fontSize: 16 },
+  buttonTextSecondary: { fontFamily: FontFamily.medium, fontSize: 17 },
 });
