@@ -1,12 +1,12 @@
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import { CloseTripFlow, NOT_THIS_VEHICLE } from "./close-trip-flow";
 import { listDamage, type DamageSummary } from "@/lib/damage";
-import { endTrip, listTripPhotos, type TripSummary } from "@/lib/trips";
+import { endTrip, getVehicle, listTripPhotos, type TripSummary } from "@/lib/trips";
 
 // The real modules pull in api.ts -> crypto.ts -> @noble/curves (ESM
 // jest does not transform); and the camera is not under test here.
 jest.mock("@/lib/api", () => ({ ApiError: class ApiError extends Error {} }));
-jest.mock("@/lib/trips", () => ({ endTrip: jest.fn(), listTripPhotos: jest.fn() }));
+jest.mock("@/lib/trips", () => ({ endTrip: jest.fn(), getVehicle: jest.fn(), listTripPhotos: jest.fn() }));
 jest.mock("@/lib/damage", () => ({ listDamage: jest.fn() }));
 jest.mock("@/lib/photo-upload", () => ({ takePhoto: jest.fn(), uploadPhoto: jest.fn() }));
 jest.mock("@/components/qr-scanner", () => ({ QrScanner: () => null }));
@@ -14,6 +14,7 @@ jest.mock("@/components/qr-scanner", () => ({ QrScanner: () => null }));
 const mockEndTrip = endTrip as jest.MockedFunction<typeof endTrip>;
 const mockListTripPhotos = listTripPhotos as jest.MockedFunction<typeof listTripPhotos>;
 const mockListDamage = listDamage as jest.MockedFunction<typeof listDamage>;
+const mockGetVehicle = getVehicle as jest.MockedFunction<typeof getVehicle>;
 
 const VEHICLE = "11111111-1111-4111-8111-111111111111";
 const OTHER_VEHICLE = "22222222-2222-4222-8222-222222222222";
@@ -70,6 +71,7 @@ describe("CloseTripFlow (fleetly#9)", () => {
       })),
     );
     mockListDamage.mockReset().mockResolvedValue([damage("dmg-1"), damage("dmg-2")]);
+    mockGetVehicle.mockReset().mockRejectedValue(new Error("offline"));
   });
 
   it("refuses a different vehicle at the van, before any other step", async () => {
@@ -113,5 +115,51 @@ describe("CloseTripFlow (fleetly#9)", () => {
     expect([...(input.acknowledgedDamageIds ?? [])].sort()).toEqual(["dmg-1", "dmg-2"]);
     expect(input.idempotencyKey).toEqual(expect.any(String));
     expect(onEnded).toHaveBeenCalledTimes(1);
+  });
+
+  describe("the odometer plausibility warning (fleetly#19)", () => {
+    async function reachOdometer() {
+      mockGetVehicle.mockResolvedValue({
+        id: VEHICLE, plate: "1-ABC-123", bodyType: "van", status: "active", odometerWarnJumpKm: 500,
+      } as Awaited<ReturnType<typeof getVehicle>>);
+      await act(async () => {
+        await render(<CloseTripFlow trip={trip} onEnded={jest.fn()} onCancel={jest.fn()} />);
+      });
+      await typeIn("Vehicle id", VEHICLE);
+      await press({ id: "close-confirm-vehicle" });
+    }
+
+    it("warns about a trip longer than the threshold, and the driver can confirm it", async () => {
+      await reachOdometer();
+      await typeIn("Closing odometer (km)", "10000");
+      await press({ id: "close-odometer-next" });
+      expect(screen.getByText(/more than the last reading/)).toBeTruthy();
+      await press({ id: "close-odometer-confirm-anyway" });
+      await press({ id: "register-confirm" });
+      await press({ id: "close-end-trip" });
+      expect(mockEndTrip.mock.calls[0][1]).toMatchObject({ endOdometer: 10000, endOdometerOverridden: true });
+    });
+
+    it("sends no override for a normal day", async () => {
+      await reachOdometer();
+      await typeIn("Closing odometer (km)", "1200");
+      await press({ id: "close-odometer-next" });
+      expect(screen.queryByTestId("close-odometer-confirm-anyway")).toBeNull();
+      await press({ id: "register-confirm" });
+      await press({ id: "close-end-trip" });
+      expect(mockEndTrip.mock.calls[0][1]).not.toHaveProperty("endOdometerOverridden");
+    });
+
+    it("gives no jump warning when the threshold could not be fetched", async () => {
+      mockGetVehicle.mockRejectedValue(new Error("offline"));
+      await act(async () => {
+        await render(<CloseTripFlow trip={trip} onEnded={jest.fn()} onCancel={jest.fn()} />);
+      });
+      await typeIn("Vehicle id", VEHICLE);
+      await press({ id: "close-confirm-vehicle" });
+      await typeIn("Closing odometer (km)", "10000");
+      await press({ id: "close-odometer-next" });
+      expect(screen.queryByTestId("close-odometer-confirm-anyway")).toBeNull();
+    });
   });
 });
