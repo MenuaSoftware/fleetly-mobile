@@ -12,7 +12,8 @@ import { ApiError } from "@/lib/api";
 import { useIdempotencyKey } from "@/lib/idempotency";
 import { pickPhoto, uploadPhoto, PhotoType } from "@/lib/photo-upload";
 import { parseScannedCode } from "@/lib/qr-payload";
-import { endTrip, listTripPhotos, TripPhotoSummary, TripSummary } from "@/lib/trips";
+import { odometerWarning } from "@/lib/odometer";
+import { endTrip, getVehicle, listTripPhotos, TripPhotoSummary, TripSummary, VehicleInfo } from "@/lib/trips";
 
 const PHOTO_TYPES: { type: PhotoType; label: string }[] = [
   { type: "front", label: "Front" },
@@ -61,6 +62,11 @@ export function CloseTripFlow({
   const [typedVehicleId, setTypedVehicleId] = useState("");
   const [scannedVehicleId, setScannedVehicleId] = useState<string | null>(null);
   const [odometer, setOdometer] = useState("");
+  // fleetly#19: a trip longer than the configured threshold gets a
+  // warning the driver can confirm past; the trip records the override.
+  const [warnJumpKm, setWarnJumpKm] = useState<number | null>(null);
+  const [odometerWarningText, setOdometerWarningText] = useState<string | null>(null);
+  const [odometerOverridden, setOdometerOverridden] = useState(false);
   const [acknowledgedDamageIds, setAcknowledgedDamageIds] = useState<string[]>([]);
   const [isReportingDamage, setIsReportingDamage] = useState(false);
   const [registerKey, setRegisterKey] = useState(0);
@@ -113,6 +119,10 @@ export function CloseTripFlow({
     setError(null);
     setScannedVehicleId(parsed.value);
     setStep("odometer");
+    // Only for the warning threshold; without it the driver simply gets no jump warning.
+    getVehicle(trip.vehicleId)
+      .then((v: VehicleInfo & { odometerWarnJumpKm?: number | null }) => setWarnJumpKm(v.odometerWarnJumpKm ?? null))
+      .catch(() => undefined);
   }
 
   function acceptOdometer() {
@@ -126,7 +136,25 @@ export function CloseTripFlow({
       return;
     }
     setError(null);
+    const warning = odometerWarning(value, { lastOdometer: trip.startOdometer, warnJumpKm });
+    if (warning) {
+      setOdometerWarningText(warning);
+      return;
+    }
+    setOdometerOverridden(false);
     setStep("register");
+  }
+
+  function confirmOdometerAnyway() {
+    setOdometerWarningText(null);
+    setOdometerOverridden(true);
+    setStep("register");
+  }
+
+  function changeOdometer(value: string) {
+    setOdometer(value);
+    setOdometerWarningText(null);
+    setOdometerOverridden(false);
   }
 
   async function handleAddPhoto(type: PhotoType) {
@@ -162,6 +190,7 @@ export function CloseTripFlow({
         vehicleId: scannedVehicleId,
         endOdometer: Number(odometer),
         acknowledgedDamageIds,
+        ...(odometerOverridden ? { endOdometerOverridden: true } : {}),
         idempotencyKey: endKey.current(),
       });
       endKey.done();
@@ -251,12 +280,26 @@ export function CloseTripFlow({
           </ThemedText>
           <TextInput
             value={odometer}
-            onChangeText={setOdometer}
+            onChangeText={changeOdometer}
             placeholder="Closing odometer (km)"
             placeholderTextColor={theme.textSecondary}
             keyboardType="number-pad"
             style={[styles.input, { color: theme.text, borderColor: theme.backgroundSelected }]}
           />
+          {odometerWarningText && (
+            <ThemedView type="backgroundElement" style={styles.warningCard}>
+              <ThemedText type="smallBold">Is this right?</ThemedText>
+              <ThemedText type="small">{odometerWarningText}</ThemedText>
+              <Pressable
+                testID="close-odometer-confirm-anyway"
+                accessibilityRole="button"
+                onPress={confirmOdometerAnyway}
+                style={({ pressed }) => [styles.warningButton, pressed && { opacity: 0.7 }]}
+              >
+                <ThemedText type="smallBold">The reading is correct</ThemedText>
+              </Pressable>
+            </ThemedView>
+          )}
           <PrimaryButton testID="close-odometer-next" label="Next" disabled={!odometer.trim()} onPress={acceptOdometer} />
         </>
       )}
@@ -391,6 +434,8 @@ const styles = StyleSheet.create({
   container: { flexGrow: 1, padding: Spacing.four, gap: Spacing.two, justifyContent: "center" },
   title: { textAlign: "center" },
   hint: { textAlign: "center", marginBottom: Spacing.two },
+  warningCard: { borderRadius: Spacing.three, padding: Spacing.three, gap: Spacing.one, marginBottom: Spacing.two },
+  warningButton: { minHeight: 48, alignItems: "center", justifyContent: "center", paddingVertical: Spacing.two },
   input: {
     borderWidth: 1,
     borderRadius: Spacing.three,
