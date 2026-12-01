@@ -27,6 +27,8 @@ import { getVehicle, startTrip, VehicleInfo } from "@/lib/trips";
  * Manual entry is kept for the same reasons as the enroll screen's:
  * no camera on web, permission can be declined, stickers get damaged.
  */
+export const VEHICLE_IN_USE = "This vehicle is already being used by another driver.";
+
 export function StartTripView({ onStarted }: { onStarted: () => void }) {
   const theme = useTheme();
   const [step, setStep] = useState<"vehicle" | "damage" | "odometer">("vehicle");
@@ -59,6 +61,12 @@ export function StartTripView({ onStarted }: { onStarted: () => void }) {
       const found = await getVehicle(trimmed);
       if (found.status === "out_of_service") {
         setError("This vehicle is marked out of service. Contact your dispatcher.");
+        return;
+      }
+      // Said now, at the van, rather than after the whole check-in
+      // (fleetly#18). Same words the API uses if the race is lost later.
+      if (found.inUse) {
+        setError(VEHICLE_IN_USE);
         return;
       }
       setVehicle(found);

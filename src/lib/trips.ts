@@ -5,6 +5,12 @@ export interface VehicleInfo {
   plate: string;
   bodyType: "van" | "truck" | "car";
   status: "active" | "out_of_service";
+  /**
+   * Another driver's trip is active on this vehicle right now. Advisory,
+   * from GET /vehicles/:id (fleetly#18); the API still settles the real
+   * race when the trip starts. Optional so an older API still works.
+   */
+  inUse?: boolean;
 }
 
 export interface TripSummary {
