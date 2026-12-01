@@ -2,6 +2,8 @@ import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import { CloseTripFlow, NOT_THIS_VEHICLE } from "./close-trip-flow";
 import { listDamage, type DamageSummary } from "@/lib/damage";
 import { endTrip, getVehicle, listTripPhotos, type TripSummary } from "@/lib/trips";
+import { takePhoto, uploadPhoto } from "@/lib/photo-upload";
+import { __resetForTests, processQueue } from "@/lib/upload-queue";
 
 // The real modules pull in api.ts -> crypto.ts -> @noble/curves (ESM
 // jest does not transform); and the camera is not under test here.
@@ -9,6 +11,14 @@ jest.mock("@/lib/api", () => ({ ApiError: class ApiError extends Error {} }));
 jest.mock("@/lib/trips", () => ({ endTrip: jest.fn(), getVehicle: jest.fn(), listTripPhotos: jest.fn() }));
 jest.mock("@/lib/damage", () => ({ listDamage: jest.fn() }));
 jest.mock("@/lib/photo-upload", () => ({ takePhoto: jest.fn(), uploadPhoto: jest.fn() }));
+// The phone's disk for the offline queue, in memory.
+let mockQueueDisk: string | null = null;
+jest.mock("@/lib/queue-store", () => ({
+  readQueue: async () => mockQueueDisk,
+  writeQueue: async (json: string) => {
+    mockQueueDisk = json;
+  },
+}));
 jest.mock("@/components/qr-scanner", () => ({ QrScanner: () => null }));
 
 const mockEndTrip = endTrip as jest.MockedFunction<typeof endTrip>;
@@ -160,6 +170,68 @@ describe("CloseTripFlow (fleetly#9)", () => {
       await typeIn("Closing odometer (km)", "10000");
       await press({ id: "close-odometer-next" });
       expect(screen.queryByTestId("close-odometer-confirm-anyway")).toBeNull();
+    });
+  });
+
+  describe("closing photos without signal (fleetly#21, part 2)", () => {
+    const mockTakePhoto = takePhoto as jest.MockedFunction<typeof takePhoto>;
+    const mockUploadPhoto = uploadPhoto as jest.MockedFunction<typeof uploadPhoto>;
+
+    beforeEach(() => {
+      mockQueueDisk = null;
+      __resetForTests();
+      // Three photos already on the server; the rear one is still to take.
+      mockListTripPhotos.mockReset().mockResolvedValue(
+        (["front", "left", "right"] as const).map((photoType, i) => ({
+          id: `p${i}`,
+          photoType,
+          status: "confirmed",
+          uploadedAt: "x",
+        })),
+      );
+      mockTakePhoto.mockReset().mockResolvedValue({
+        uri: "file:///x.jpg",
+        base64: "AAAA",
+        mimeType: "image/jpeg",
+        byteSize: 3,
+        fileName: "photo.jpg",
+        capturedAt: "2026-12-01T16:00:00.000Z",
+      });
+    });
+
+    async function reachPhotos() {
+      await act(async () => {
+        await render(<CloseTripFlow trip={trip} onEnded={jest.fn()} onCancel={jest.fn()} />);
+      });
+      await typeIn("Vehicle id", VEHICLE);
+      await press({ id: "close-confirm-vehicle" });
+      await typeIn("Closing odometer (km)", "1100");
+      await press({ id: "close-odometer-next" });
+      await press({ id: "register-confirm" });
+    }
+
+    it("keeps the photo on the phone, says so, and marks it done once it goes through", async () => {
+      mockUploadPhoto.mockReset().mockRejectedValue(new TypeError("Network request failed"));
+      await reachPhotos();
+      await press({ id: "photo-slot-rear" });
+      expect(await screen.findByText("Rear: saved, waiting for signal")).toBeTruthy();
+      expect(screen.getByTestId("photos-waiting")).toBeTruthy();
+      expect(screen.getByTestId("close-end-trip")).toBeDisabled();
+
+      mockUploadPhoto.mockReset().mockResolvedValue({ photoId: "p4" });
+      await act(async () => {
+        await processQueue();
+      });
+      expect(await screen.findByText("Rear: done")).toBeTruthy();
+      expect(screen.getByTestId("close-end-trip")).toBeEnabled();
+    });
+
+    it("goes straight to done with signal", async () => {
+      mockUploadPhoto.mockReset().mockResolvedValue({ photoId: "p4" });
+      await reachPhotos();
+      await press({ id: "photo-slot-rear" });
+      expect(await screen.findByText("Rear: done")).toBeTruthy();
+      expect(screen.queryByTestId("photos-waiting")).toBeNull();
     });
   });
 });
