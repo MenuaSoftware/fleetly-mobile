@@ -10,7 +10,8 @@ import { Spacing } from "@/constants/theme";
 import { useTheme } from "@/hooks/use-theme";
 import { ApiError } from "@/lib/api";
 import { useIdempotencyKey } from "@/lib/idempotency";
-import { getVehicle, startTrip, VehicleInfo } from "@/lib/trips";
+import { parseScannedCode } from "@/lib/qr-payload";
+import { getScanner, getVehicle, ScannerInfo, startTrip, VehicleInfo } from "@/lib/trips";
 
 /**
  * Vehicle identified by scanning the QR sticker on the vehicle, or by
@@ -31,7 +32,7 @@ export const VEHICLE_IN_USE = "This vehicle is already being used by another dri
 
 export function StartTripView({ onStarted }: { onStarted: () => void }) {
   const theme = useTheme();
-  const [step, setStep] = useState<"vehicle" | "damage" | "odometer">("vehicle");
+  const [step, setStep] = useState<"vehicle" | "damage" | "odometer" | "scanner">("vehicle");
   const [vehicleId, setVehicleId] = useState("");
   const [vehicle, setVehicle] = useState<VehicleInfo | null>(null);
   const [odometer, setOdometer] = useState("");
@@ -48,6 +49,11 @@ export function StartTripView({ onStarted }: { onStarted: () => void }) {
   // the server but whose answer was lost comes back as that trip,
   // instead of "this vehicle is already in use".
   const startKey = useIdempotencyKey();
+  // fleetly#17: the scanner taken along, scanned after the odometer
+  // (the brief's check-in order). Optional: not every round uses one.
+  const [scanner, setScanner] = useState<ScannerInfo | null>(null);
+  const [scannerInput, setScannerInput] = useState("");
+  const [isScanningScanner, setIsScanningScanner] = useState(false);
 
   // Takes the id explicitly rather than reading state: the scan path
   // has the id in hand and must not depend on a setVehicleId render
@@ -84,6 +90,39 @@ export function StartTripView({ onStarted }: { onStarted: () => void }) {
     await findVehicle(scannedId);
   }
 
+  function acceptOdometer() {
+    const startOdometer = Number(odometer);
+    if (!Number.isInteger(startOdometer) || startOdometer < 0) {
+      setError("Enter the odometer reading in whole kilometres.");
+      return;
+    }
+    setError(null);
+    setStep("scanner");
+  }
+
+  async function findScanner(raw: string) {
+    setIsScanningScanner(false);
+    const parsed = parseScannedCode(raw, "scanner");
+    if (!parsed.ok) {
+      setError(parsed.message);
+      return;
+    }
+    setIsLoading(true);
+    setError(null);
+    try {
+      const found = await getScanner(parsed.value);
+      if (found.status !== "active") {
+        setError("This scanner is no longer in use. Contact your dispatcher.");
+        return;
+      }
+      setScanner(found);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not find that scanner.");
+    } finally {
+      setIsLoading(false);
+    }
+  }
+
   async function handleStart() {
     const startOdometer = Number(odometer);
     if (!vehicle || !Number.isFinite(startOdometer) || startOdometer < 0) return;
@@ -94,6 +133,7 @@ export function StartTripView({ onStarted }: { onStarted: () => void }) {
         vehicleId: vehicle.id,
         startOdometer,
         acknowledgedDamageIds,
+        ...(scanner ? { scannerId: scanner.id } : {}),
         idempotencyKey: startKey.current(),
       });
       startKey.done();
@@ -244,22 +284,18 @@ export function StartTripView({ onStarted }: { onStarted: () => void }) {
             </ThemedText>
           )}
           <Pressable
-            testID="start-trip"
+            testID="odometer-next"
             accessibilityRole="button"
-            onPress={handleStart}
-            disabled={isLoading || !odometer.trim()}
+            onPress={acceptOdometer}
+            disabled={!odometer.trim()}
             style={({ pressed }) => [
               styles.button,
               { backgroundColor: theme.accent },
-              (isLoading || !odometer.trim()) && styles.buttonDisabled,
+              !odometer.trim() && styles.buttonDisabled,
               pressed && styles.pressed,
             ]}
           >
-            {isLoading ? (
-              <ActivityIndicator color="#fff" />
-            ) : (
-              <ThemedText style={styles.buttonText}>Start trip</ThemedText>
-            )}
+            <ThemedText style={styles.buttonText}>Next</ThemedText>
           </Pressable>
           <Pressable
             accessibilityRole="button"
@@ -271,6 +307,94 @@ export function StartTripView({ onStarted }: { onStarted: () => void }) {
             style={({ pressed }) => [styles.secondaryButton, pressed && styles.pressed]}
           >
             <ThemedText themeColor="textSecondary">Wrong vehicle</ThemedText>
+          </Pressable>
+        </>
+      )}
+      {step === "scanner" && vehicle && (
+        <>
+          <ThemedText themeColor="textSecondary" style={styles.hint}>
+            Taking a scanner? Scan the code on it. No scanner today? Start without.
+          </ThemedText>
+          {scanner ? (
+            <ThemedView type="backgroundElement" style={styles.vehicleCard}>
+              <ThemedText type="smallBold">Scanner {scanner.label}</ThemedText>
+              <Pressable accessibilityRole="button" onPress={() => setScanner(null)} style={styles.secondaryButton}>
+                <ThemedText themeColor="textSecondary" type="small">
+                  Change
+                </ThemedText>
+              </Pressable>
+            </ThemedView>
+          ) : isScanningScanner ? (
+            <QrScanner kind="scanner" onScanned={findScanner} onCancel={() => setIsScanningScanner(false)} />
+          ) : (
+            <>
+              <Pressable
+                testID="scan-scanner"
+                accessibilityRole="button"
+                onPress={() => setIsScanningScanner(true)}
+                disabled={isLoading}
+                style={({ pressed }) => [styles.button, styles.buttonSecondary, { borderColor: theme.backgroundSelected }, pressed && styles.pressed]}
+              >
+                <ThemedText style={styles.buttonTextSecondary}>Scan scanner</ThemedText>
+              </Pressable>
+              <OrDivider label="or enter its code" />
+              <TextInput
+                value={scannerInput}
+                onChangeText={setScannerInput}
+                placeholder="Scanner code"
+                placeholderTextColor={theme.textSecondary}
+                autoCapitalize="none"
+                autoCorrect={false}
+                editable={!isLoading}
+                style={[styles.input, { color: theme.text, borderColor: theme.backgroundSelected }]}
+              />
+              <Pressable
+                testID="use-scanner"
+                accessibilityRole="button"
+                onPress={() => findScanner(scannerInput)}
+                disabled={isLoading || !scannerInput.trim()}
+                style={({ pressed }) => [
+                  styles.secondaryButton,
+                  (isLoading || !scannerInput.trim()) && styles.buttonDisabled,
+                  pressed && styles.pressed,
+                ]}
+              >
+                <ThemedText themeColor="textSecondary">Use this scanner</ThemedText>
+              </Pressable>
+            </>
+          )}
+          {error && (
+            <ThemedText themeColor="accent" style={styles.error}>
+              {error}
+            </ThemedText>
+          )}
+          <Pressable
+            testID="start-trip"
+            accessibilityRole="button"
+            onPress={handleStart}
+            disabled={isLoading}
+            style={({ pressed }) => [
+              styles.button,
+              { backgroundColor: theme.accent },
+              isLoading && styles.buttonDisabled,
+              pressed && styles.pressed,
+            ]}
+          >
+            {isLoading ? (
+              <ActivityIndicator color="#fff" />
+            ) : (
+              <ThemedText style={styles.buttonText}>{scanner ? "Start trip" : "Start without scanner"}</ThemedText>
+            )}
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => {
+              setError(null);
+              setStep("odometer");
+            }}
+            style={({ pressed }) => [styles.secondaryButton, pressed && styles.pressed]}
+          >
+            <ThemedText themeColor="textSecondary">Back</ThemedText>
           </Pressable>
         </>
       )}
