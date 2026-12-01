@@ -11,6 +11,9 @@ export interface VehicleInfo {
    * race when the trip starts. Optional so an older API still works.
    */
   inUse?: boolean;
+  /** The last known reading and the warning threshold (fleetly#19). Optional so an older API still works. */
+  lastOdometer?: number | null;
+  odometerWarnJumpKm?: number | null;
 }
 
 export interface TripSummary {
@@ -67,6 +70,8 @@ export function startTrip(input: {
   idempotencyKey: string;
   /** The scanner taken along, if any (fleetly#17). */
   scannerId?: string;
+  /** The driver confirmed the reading past the plausibility warning (fleetly#19). */
+  startOdometerOverridden?: boolean;
 }): Promise<{ id: string; state: "active"; startedAt: string }> {
   return apiFetch(`/trips`, {
     method: "POST",
