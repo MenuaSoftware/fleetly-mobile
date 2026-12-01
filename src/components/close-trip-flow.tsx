@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, TextInput } from "react-native";
 import { OrDivider } from "@/components/or-divider";
 import { QrScanner } from "@/components/qr-scanner";
@@ -10,7 +10,9 @@ import { Spacing } from "@/constants/theme";
 import { useTheme } from "@/hooks/use-theme";
 import { ApiError } from "@/lib/api";
 import { useIdempotencyKey } from "@/lib/idempotency";
-import { takePhoto, uploadPhoto, PhotoType } from "@/lib/photo-upload";
+import { takePhoto, PhotoType } from "@/lib/photo-upload";
+import { discardJob, enqueue, type QueuedJob } from "@/lib/upload-queue";
+import { useUploadQueue } from "@/lib/use-upload-queue";
 import { parseScannedCode } from "@/lib/qr-payload";
 import { odometerWarning } from "@/lib/odometer";
 import { endTrip, getVehicle, listTripPhotos, TripPhotoSummary, TripSummary, VehicleInfo } from "@/lib/trips";
@@ -22,7 +24,7 @@ const PHOTO_TYPES: { type: PhotoType; label: string }[] = [
   { type: "rear", label: "Rear" },
 ];
 
-type PhotoSlotState = "missing" | "uploading" | "confirmed" | "error";
+type PhotoSlotState = "missing" | "uploading" | "queued" | "confirmed" | "error";
 export type CloseStep = "scan" | "odometer" | "register" | "photos";
 
 export const NOT_THIS_VEHICLE = "This is not the vehicle on your open trip.";
@@ -157,6 +159,35 @@ export function CloseTripFlow({
     setOdometerOverridden(false);
   }
 
+  // fleetly#21: a photo goes through the offline queue, so a dead spot
+  // at the depot never loses it. The slot follows its job: sending,
+  // saved on the phone (a send failed, it retries), refused (the API's
+  // own words), or gone from the queue, which means the server has it.
+  const queue = useUploadQueue();
+  const photoJobs = useRef<Partial<Record<PhotoType, string>>>({});
+  const jobFor = (jobs: QueuedJob[], type: PhotoType) =>
+    jobs.find((j) => j.payload.kind === "trip-photo" && j.payload.tripId === trip.id && j.payload.photoType === type);
+
+  useEffect(() => {
+    const slotUpdates: Partial<Record<PhotoType, PhotoSlotState>> = {};
+    const errorUpdates: Partial<Record<PhotoType, string>> = {};
+    for (const { type } of PHOTO_TYPES) {
+      const job = jobFor(queue, type);
+      if (job) {
+        photoJobs.current[type] = job.id;
+        slotUpdates[type] = job.failedReason ? "error" : job.attempts > 0 ? "queued" : "uploading";
+        if (job.failedReason) errorUpdates[type] = job.failedReason;
+      } else if (photoJobs.current[type]) {
+        delete photoJobs.current[type];
+        slotUpdates[type] = "confirmed";
+      }
+    }
+    if (Object.keys(slotUpdates).length) setSlots((prev) => ({ ...prev, ...slotUpdates }));
+    if (Object.keys(errorUpdates).length) setSlotErrors((prev) => ({ ...prev, ...errorUpdates }));
+    // jobFor only reads trip.id, already a dependency.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [queue, trip.id]);
+
   async function handleAddPhoto(type: PhotoType) {
     setSlotErrors((s) => ({ ...s, [type]: undefined }));
     let photo;
@@ -168,17 +199,12 @@ export function CloseTripFlow({
     }
     if (!photo) return;
 
+    // A retake replaces a photo the API refused.
+    const stale = jobFor(queue, type);
+    if (stale) await discardJob(stale.id);
     setSlots((s) => ({ ...s, [type]: "uploading" }));
-    try {
-      await uploadPhoto(trip.id, type, photo);
-      setSlots((s) => ({ ...s, [type]: "confirmed" }));
-    } catch (err) {
-      setSlots((s) => ({ ...s, [type]: "error" }));
-      setSlotErrors((s) => ({
-        ...s,
-        [type]: err instanceof ApiError ? err.message : "Could not upload this photo.",
-      }));
-    }
+    const job = await enqueue({ kind: "trip-photo", tripId: trip.id, photoType: type, photo });
+    photoJobs.current[type] = job.id;
   }
 
   async function handleEnd() {
@@ -318,7 +344,7 @@ export function CloseTripFlow({
                   testID={`photo-slot-${type}`}
                   accessibilityRole="button"
                   onPress={() => handleAddPhoto(type)}
-                  disabled={state === "uploading" || state === "confirmed"}
+                  disabled={state === "uploading" || state === "queued" || state === "confirmed"}
                   style={[
                     styles.photoSlot,
                     { borderColor: state === "confirmed" || state === "error" ? theme.accent : theme.backgroundSelected },
@@ -328,7 +354,13 @@ export function CloseTripFlow({
                     <ActivityIndicator color={theme.accent} />
                   ) : (
                     <ThemedText type="small" themeColor={state === "confirmed" ? "accent" : "textSecondary"}>
-                      {state === "confirmed" ? `${label}: done` : state === "error" ? `${label}: try again` : label}
+                      {state === "confirmed"
+                        ? `${label}: done`
+                        : state === "queued"
+                          ? `${label}: saved, waiting for signal`
+                          : state === "error"
+                            ? `${label}: take again`
+                            : label}
                     </ThemedText>
                   )}
                 </Pressable>
@@ -341,6 +373,12 @@ export function CloseTripFlow({
                 {message}
               </ThemedText>
             ) : null,
+          )}
+          {PHOTO_TYPES.some(({ type }) => slots[type] === "queued") && (
+            <ThemedText testID="photos-waiting" themeColor="textSecondary" type="small" style={styles.hint}>
+              No signal right now. The photos are saved on this phone and upload by themselves; ending the trip needs
+              signal too.
+            </ThemedText>
           )}
           <PrimaryButton
             testID="close-end-trip"

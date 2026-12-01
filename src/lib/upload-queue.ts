@@ -1,5 +1,6 @@
 import { ApiError, SessionExpiredError } from "./api";
 import { reportDamage, type ReportDamageInput } from "./damage";
+import { uploadPhoto, type PhotoType, type PickedPhoto } from "./photo-upload";
 import { readQueue, writeQueue } from "./queue-store";
 import { randomUUID } from "./uuid";
 
@@ -12,7 +13,9 @@ import { randomUUID } from "./uuid";
  * sent and only removed once the server has accepted it.
  *
  * What may be queued is deliberately narrow, exactly the brief's list:
- * damage reported mid-route (and, next, the trip photos). Starting and
+ * damage reported mid-route, and the four photos at the end of a trip
+ * (a photo is never lost to a dead spot; the trip itself still only
+ * ends online, once the server holds all four). Starting and
  * ending a trip are never queued: they lock and release a shared
  * vehicle, which needs the server there and then.
  *
@@ -34,7 +37,20 @@ export interface DamageReportJob {
   input: Omit<ReportDamageInput, "idempotencyKey">;
 }
 
-export type JobPayload = DamageReportJob;
+/**
+ * One of the four closing photos. The resized JPEG travels inside the
+ * job (a few hundred kB), so it survives a restart without depending on
+ * a camera cache file the OS may clear. Each send asks for a fresh
+ * upload slot; an abandoned slot is cleaned up by the nightly job.
+ */
+export interface TripPhotoJob {
+  kind: "trip-photo";
+  tripId: string;
+  photoType: PhotoType;
+  photo: PickedPhoto;
+}
+
+export type JobPayload = DamageReportJob | TripPhotoJob;
 
 export interface QueuedJob {
   id: string;
@@ -109,6 +125,9 @@ async function run(job: QueuedJob): Promise<void> {
   switch (job.payload.kind) {
     case "damage-report":
       await reportDamage(job.payload.vehicleId, { ...job.payload.input, idempotencyKey: job.idempotencyKey });
+      return;
+    case "trip-photo":
+      await uploadPhoto(job.payload.tripId, job.payload.photoType, job.payload.photo);
       return;
   }
 }

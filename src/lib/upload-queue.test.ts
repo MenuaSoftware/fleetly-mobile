@@ -1,4 +1,5 @@
 import { reportDamage } from "./damage";
+import { uploadPhoto } from "./photo-upload";
 import { ApiError } from "./api";
 import { __resetForTests, enqueue, listJobs, processQueue, retryJob } from "./upload-queue";
 
@@ -11,6 +12,7 @@ jest.mock("./queue-store", () => ({
   },
 }));
 jest.mock("./damage", () => ({ reportDamage: jest.fn() }));
+jest.mock("./photo-upload", () => ({ uploadPhoto: jest.fn() }));
 // ESM crypto deps behind the real api module; only the error classes matter.
 jest.mock("./api", () => {
   class ApiError extends Error {
@@ -25,6 +27,7 @@ jest.mock("./api", () => {
 });
 
 const mockReport = reportDamage as jest.MockedFunction<typeof reportDamage>;
+const mockUploadPhoto = uploadPhoto as jest.MockedFunction<typeof uploadPhoto>;
 const offline = () => new TypeError("Network request failed");
 
 const job = {
@@ -129,5 +132,43 @@ describe("the offline queue (fleetly#21)", () => {
     await Promise.all([second, third]);
     await processQueue();
     expect(mockReport).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("closing photos in the queue (fleetly#21, part 2)", () => {
+  const photo = {
+    uri: "file:///cache/x.jpg",
+    base64: "AAAA",
+    mimeType: "image/jpeg",
+    byteSize: 3,
+    fileName: "photo-1.jpg",
+    capturedAt: "2026-12-01T16:00:00.000Z",
+  };
+  const photoJob = { kind: "trip-photo" as const, tripId: "t1", photoType: "rear" as const, photo };
+
+  beforeEach(() => {
+    mockDisk = null;
+    mockUploadPhoto.mockReset();
+    __resetForTests();
+  });
+
+  it("keeps a photo taken without signal on disk, with its capture time, and uploads it after a restart", async () => {
+    mockUploadPhoto.mockRejectedValue(offline());
+    await enqueue(photoJob);
+    await processQueue();
+    expect(JSON.parse(mockDisk!)[0].payload.photo.capturedAt).toBe("2026-12-01T16:00:00.000Z");
+
+    __resetForTests();
+    mockUploadPhoto.mockReset().mockResolvedValue({ photoId: "p1" });
+    await processQueue();
+    expect(mockUploadPhoto).toHaveBeenCalledWith("t1", "rear", photo);
+    expect(await listJobs()).toEqual([]);
+  });
+
+  it("parks a photo the API refuses, with its words", async () => {
+    mockUploadPhoto.mockRejectedValue(new ApiError("This trip is already closed.", 409));
+    await enqueue(photoJob);
+    await processQueue();
+    expect((await listJobs())[0].failedReason).toBe("This trip is already closed.");
   });
 });
