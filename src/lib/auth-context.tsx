@@ -7,9 +7,11 @@ import {
 } from "./api";
 import { generateDeviceKeypair } from "./crypto";
 import {
+  clearBadgeToken,
   clearDeviceCredentials,
   clearSession,
   getDeviceCredentials,
+  getDevicePrivateKey,
   getSession,
   saveDeviceCredentials,
   saveSession,
@@ -19,6 +21,8 @@ export type AuthStatus =
   | "loading"
   | "needs-enroll"
   | "pending-approval"
+  /** Bound and approved phone, no session: scan the badge to sign in again. */
+  | "signed-out"
   | "authenticated";
 
 interface AuthContextValue {
@@ -30,7 +34,12 @@ interface AuthContextValue {
   enroll: (badgeToken: string) => Promise<void>;
   /** Re-attempts login with the already-enrolled device — call from the pending-approval screen's retry button. */
   retryLogin: () => Promise<void>;
+  /** Signs in again on this already-bound phone with a scanned badge. */
+  signIn: (badgeToken: string) => Promise<void>;
+  /** Ends the session. Keeps the device key: no new approval is needed to sign back in. */
   signOut: () => Promise<void>;
+  /** Removes this phone's binding entirely; the next use needs enrolment and approval again. */
+  unlinkDevice: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -82,7 +91,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const attemptStoredLogin = useCallback(async () => {
     const device = await getDeviceCredentials();
     if (!device) {
-      setStatus("needs-enroll");
+      // A key without a badge token is a signed-out phone, not a new one.
+      setStatus((await getDevicePrivateKey()) ? "signed-out" : "needs-enroll");
       return;
     }
     try {
@@ -143,7 +153,53 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await attemptStoredLogin();
   }
 
+  async function signIn(badgeToken: string): Promise<void> {
+    setErrorMessage(null);
+    const privateKeyHex = await getDevicePrivateKey();
+    if (!privateKeyHex) {
+      setStatus("needs-enroll");
+      return;
+    }
+    try {
+      const session = await loginWithBadge(badgeToken, privateKeyHex);
+      await saveDeviceCredentials({ privateKeyHex, badgeToken });
+      await saveSession(session);
+      setStatus("authenticated");
+      await loadDriverId();
+    } catch (err) {
+      const reason = err instanceof ApiError ? err.reason : undefined;
+      if (shouldReEnroll(reason)) {
+        await clearDeviceCredentials();
+        setErrorMessage(err instanceof Error ? err.message : "This badge is no longer valid.");
+        setStatus("needs-enroll");
+        return;
+      }
+      if (reason === "device_not_approved") {
+        await saveDeviceCredentials({ privateKeyHex, badgeToken });
+        setErrorMessage(err instanceof Error ? err.message : null);
+        setStatus("pending-approval");
+        return;
+      }
+      setErrorMessage(err instanceof Error ? err.message : "Could not sign in.");
+    }
+  }
+
+  /**
+   * Signing out used to wipe the device key too, so every sign-out meant
+   * enrolling again and waiting for a dispatcher (fleetly#12), the most
+   * common support request the architecture warns about. Now only the
+   * session and the stored badge token go: the phone stays bound, and the
+   * driver signs back in by scanning their badge.
+   */
   async function signOut(): Promise<void> {
+    await clearSession();
+    await clearBadgeToken();
+    setErrorMessage(null);
+    setDriverId(null);
+    setStatus("signed-out");
+  }
+
+  async function unlinkDevice(): Promise<void> {
     await clearSession();
     await clearDeviceCredentials();
     setErrorMessage(null);
@@ -152,7 +208,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   return (
-    <AuthContext.Provider value={{ status, errorMessage, driverId, enroll, retryLogin, signOut }}>
+    <AuthContext.Provider
+      value={{ status, errorMessage, driverId, enroll, retryLogin, signIn, signOut, unlinkDevice }}
+    >
       {children}
     </AuthContext.Provider>
   );
