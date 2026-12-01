@@ -8,7 +8,7 @@ import { endTrip, listTripPhotos, type TripSummary } from "@/lib/trips";
 jest.mock("@/lib/api", () => ({ ApiError: class ApiError extends Error {} }));
 jest.mock("@/lib/trips", () => ({ endTrip: jest.fn(), listTripPhotos: jest.fn() }));
 jest.mock("@/lib/damage", () => ({ listDamage: jest.fn() }));
-jest.mock("@/lib/photo-upload", () => ({ pickPhoto: jest.fn(), uploadPhoto: jest.fn() }));
+jest.mock("@/lib/photo-upload", () => ({ takePhoto: jest.fn(), uploadPhoto: jest.fn() }));
 jest.mock("@/components/qr-scanner", () => ({ QrScanner: () => null }));
 
 const mockEndTrip = endTrip as jest.MockedFunction<typeof endTrip>;

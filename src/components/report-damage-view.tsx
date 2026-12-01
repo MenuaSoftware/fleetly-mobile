@@ -17,7 +17,7 @@ import { useTheme } from "@/hooks/use-theme";
 import { ApiError } from "@/lib/api";
 import { reportDamage, DamageView } from "@/lib/damage";
 import { useIdempotencyKey } from "@/lib/idempotency";
-import { pickPhoto, uploadDamagePhoto } from "@/lib/photo-upload";
+import { takePhoto, uploadDamagePhoto } from "@/lib/photo-upload";
 
 const VIEWS: { value: DamageView; label: string }[] = [
   { value: "front", label: "Front" },
@@ -142,10 +142,10 @@ export function ReportDamageView({
     setPhotoError(null);
     let photo;
     try {
-      photo = await pickPhoto();
+      photo = await takePhoto();
     } catch (err) {
       setPhotoStatus("error");
-      setPhotoError(err instanceof Error ? err.message : "Could not open the photo picker.");
+      setPhotoError(err instanceof Error ? err.message : "Could not open the camera.");
       return;
     }
     if (!photo) return; // driver cancelled the picker — still on the photo stage, can retry

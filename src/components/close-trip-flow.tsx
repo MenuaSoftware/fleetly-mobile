@@ -10,7 +10,7 @@ import { Spacing } from "@/constants/theme";
 import { useTheme } from "@/hooks/use-theme";
 import { ApiError } from "@/lib/api";
 import { useIdempotencyKey } from "@/lib/idempotency";
-import { pickPhoto, uploadPhoto, PhotoType } from "@/lib/photo-upload";
+import { takePhoto, uploadPhoto, PhotoType } from "@/lib/photo-upload";
 import { parseScannedCode } from "@/lib/qr-payload";
 import { endTrip, listTripPhotos, TripPhotoSummary, TripSummary } from "@/lib/trips";
 
@@ -133,7 +133,7 @@ export function CloseTripFlow({
     setSlotErrors((s) => ({ ...s, [type]: undefined }));
     let photo;
     try {
-      photo = await pickPhoto();
+      photo = await takePhoto();
     } catch (err) {
       setSlotErrors((s) => ({ ...s, [type]: err instanceof Error ? err.message : "Could not open the camera." }));
       return;
