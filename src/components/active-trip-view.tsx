@@ -1,14 +1,14 @@
 import { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, TouchableOpacity } from "react-native";
+import { Pressable, ScrollView, StyleSheet, TouchableOpacity, View } from "react-native";
 import { CloseTripFlow } from "@/components/close-trip-flow";
 import { ThemedText } from "@/components/themed-text";
-import { ThemedView } from "@/components/themed-view";
-import { Spacing } from "@/constants/theme";
+import { Spacing, Radius, BUTTON_HEIGHT } from "@/constants/theme";
 import { useTheme } from "@/hooks/use-theme";
 import { TripSummary } from "@/lib/trips";
 import { ReportDamageView } from "@/components/report-damage-view";
 import { ReportIncidentView } from "@/components/report-incident-view";
 import { MyDocumentsView } from "@/components/my-documents-view";
+import { formatKm } from "@/lib/odometer";
 import { QueueStatus } from "@/components/queue-status";
 
 /**
@@ -69,30 +69,36 @@ export function ActiveTripView({ trip, onEnded }: { trip: TripSummary; onEnded: 
 
   return (
     <ScrollView style={styles.scroll} contentContainerStyle={styles.container}>
-      <ThemedText type="subtitle" style={styles.title}>
-        {trip.vehiclePlate ?? "Active trip"}
-      </ThemedText>
-      <ThemedText themeColor="textSecondary" style={styles.hint}>
-        Started at {trip.startOdometer} km
-      </ThemedText>
+      {/* The one dark card: what this driver is doing right now. */}
+      <View style={[styles.tripCard, { backgroundColor: theme.night }]}>
+        <ThemedText type="small" style={{ color: theme.onNight2 }}>
+          On the road since {formatTime(trip.startedAt)}
+        </ThemedText>
+        <ThemedText type="title" style={{ color: theme.onNight }}>
+          {trip.vehiclePlate ?? "Active trip"}
+        </ThemedText>
+        <ThemedText type="small" style={{ color: theme.onNight2 }}>
+          Started at {formatKm(trip.startOdometer)}
+        </ThemedText>
+      </View>
 
-      <ThemedView style={styles.reportRow}>
-        <TouchableOpacity onPress={() => setReportingDamage(true)} style={styles.reportButton}>
-          <ThemedText themeColor="accent" type="small">
-            Report damage
-          </ThemedText>
-        </TouchableOpacity>
-        <TouchableOpacity onPress={() => setReportingIncident(true)} style={styles.reportButton}>
-          <ThemedText themeColor="accent" type="small">
-            Report incident
-          </ThemedText>
-        </TouchableOpacity>
-        <TouchableOpacity onPress={() => setViewingDocuments(true)} style={styles.reportButton}>
-          <ThemedText themeColor="accent" type="small">
-            My documents
-          </ThemedText>
-        </TouchableOpacity>
-      </ThemedView>
+      <View style={[styles.actions, { backgroundColor: theme.backgroundElement }]}>
+        {[
+          { label: "Report damage", onPress: () => setReportingDamage(true) },
+          { label: "Report incident", onPress: () => setReportingIncident(true) },
+          { label: "My documents", onPress: () => setViewingDocuments(true) },
+        ].map((action, i) => (
+          <TouchableOpacity
+            key={action.label}
+            accessibilityRole="button"
+            onPress={action.onPress}
+            style={[styles.actionRow, i > 0 && { borderTopWidth: 1, borderTopColor: theme.line }]}
+          >
+            <ThemedText>{action.label}</ThemedText>
+            <ThemedText themeColor="textTertiary">›</ThemedText>
+          </TouchableOpacity>
+        ))}
+      </View>
       {damageJustReported && (
         <ThemedText themeColor="textSecondary" type="small" style={styles.hint}>
           Damage saved. It reaches your dispatcher as soon as there is signal.
@@ -111,27 +117,37 @@ export function ActiveTripView({ trip, onEnded }: { trip: TripSummary; onEnded: 
         onPress={() => setClosing(true)}
         style={({ pressed }) => [styles.button, { backgroundColor: theme.accent }, pressed && styles.pressed]}
       >
-        <ThemedText style={styles.buttonText}>Finish trip</ThemedText>
+        <ThemedText type="button">Finish trip</ThemedText>
       </Pressable>
     </ScrollView>
   );
 }
 
+/** "06:47", in the phone's own time zone. */
+function formatTime(iso: string): string {
+  return new Date(iso).toLocaleTimeString("nl-BE", { hour: "2-digit", minute: "2-digit" });
+}
+
 const styles = StyleSheet.create({
   scroll: { flex: 1 },
   container: { flexGrow: 1, padding: Spacing.four, gap: Spacing.two },
-  title: { textAlign: "center" },
   hint: { textAlign: "center", marginBottom: Spacing.two },
-  reportRow: { flexDirection: "row", justifyContent: "center", gap: Spacing.four },
-  reportButton: { alignItems: "center", paddingVertical: Spacing.two, minHeight: 44 },
+  tripCard: { borderRadius: Radius.card, padding: Spacing.four, gap: Spacing.one, marginBottom: Spacing.two },
+  actions: { borderRadius: Radius.card, overflow: "hidden" },
+  actionRow: {
+    minHeight: 56,
+    paddingHorizontal: Spacing.four,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
   button: {
     marginTop: Spacing.four,
-    borderRadius: Spacing.three,
+    borderRadius: Radius.control,
     paddingVertical: Spacing.three,
-    minHeight: 48,
+    minHeight: BUTTON_HEIGHT,
     alignItems: "center",
     justifyContent: "center",
   },
-  buttonText: { color: "#fff", fontWeight: "600", fontSize: 16 },
   pressed: { opacity: 0.8 },
 });

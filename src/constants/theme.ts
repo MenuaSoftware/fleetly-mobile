@@ -7,32 +7,88 @@ import '@/global.css';
 
 import { Platform } from 'react-native';
 
-// accent/accentBg are the one brand color pulled in from the rest of
-// the product (../fleetly/docs/index.html, applied via the admin
-// panel's globals.css) — everything else here is still the scaffold's
-// own neutral palette. A full design pass is deliberately deferred
-// until the core screens exist (see fleetly-admin-panel-progress
-// memory); this is just "don't ship the wrong brand color", not that
-// pass arriving early.
+/**
+ * Fleetly's tokens, the same as the admin panel's globals.css and the
+ * rules in ../fleetly/docs/design.md (AK Lease's design system with
+ * Fleetly's crimson). Use these, never a loose hex value in a screen.
+ *
+ * background is the screen (Paper), backgroundElement a card on it,
+ * backgroundSelected a hairline or a pressed surface, night the one
+ * dark card for what matters most on a screen.
+ */
 export const Colors = {
   light: {
-    text: '#000000',
-    background: '#ffffff',
-    backgroundElement: '#F0F0F3',
-    backgroundSelected: '#E0E1E6',
-    textSecondary: '#60646C',
-    accent: '#d90429',
-    accentBg: '#fff0f2',
+    text: '#111115',
+    textSecondary: '#55555E',
+    textTertiary: '#8A8A93',
+    background: '#F5F5F6',
+    backgroundElement: '#FFFFFF',
+    backgroundSelected: '#D0D0D6',
+    line: '#E4E4E8',
+    accent: '#D90429',
+    accentStrong: '#A4031F',
+    accentBg: '#FFF0F2',
+    /** Text and spinners on an accent button. */
+    onAccent: '#FFFFFF',
+    night: '#111115',
+    onNight: '#F5F5F6',
+    onNight2: '#C4C4CC',
+    ok: '#0B7A55',
+    okBg: '#E6F4EE',
+    warn: '#9A5B00',
+    warnBg: '#FBF1DF',
   },
   dark: {
-    text: '#ffffff',
-    background: '#000000',
-    backgroundElement: '#212225',
-    backgroundSelected: '#2E3135',
-    textSecondary: '#B0B4BA',
-    accent: '#ff4d6a',
-    accentBg: '#3a1015',
+    text: '#F4F4F8',
+    textSecondary: '#B4B4C4',
+    textTertiary: '#7A7A8E',
+    background: '#0A0A0F',
+    backgroundElement: '#14141B',
+    backgroundSelected: '#343441',
+    line: '#26262F',
+    accent: '#FF4D6A',
+    accentStrong: '#FF8098',
+    accentBg: '#2E0F16',
+    onAccent: '#1A0308',
+    night: '#000000',
+    onNight: '#F4F4F8',
+    onNight2: '#B4B4C4',
+    ok: '#34D399',
+    okBg: '#0D2A20',
+    warn: '#FBBF24',
+    warnBg: '#2E2308',
   },
+} as const;
+
+/** docs/design.md: cards 24, fields 16, buttons and chips a pill. */
+export const Radius = {
+  card: 24,
+  field: 16,
+  control: 999,
+} as const;
+
+/** The smallest a finger (in a glove) can reliably hit; buttons are taller. */
+export const TAP = 44;
+export const BUTTON_HEIGHT = 52;
+
+/**
+ * Archivo as four static faces (assets/fonts/README.md). One family per
+ * face, so iOS and Android never have to pick a weight or width from a
+ * variable font, which they do differently.
+ */
+export const FONT_FILES = {
+  'Archivo-Regular': require('../../assets/fonts/Archivo-Regular.ttf'),
+  'Archivo-Medium': require('../../assets/fonts/Archivo-Medium.ttf'),
+  'Archivo-SemiBold': require('../../assets/fonts/Archivo-SemiBold.ttf'),
+  'Archivo-Expanded-Medium': require('../../assets/fonts/Archivo-Expanded-Medium.ttf'),
+} as const;
+
+export const FontFamily = {
+  regular: 'Archivo-Regular',
+  medium: 'Archivo-Medium',
+  semibold: 'Archivo-SemiBold',
+  /** Headings: width 125, weight 500, like the panel's headings. */
+  display: 'Archivo-Expanded-Medium',
 } as const;
 
 export type ThemeColor = keyof typeof Colors.light & keyof typeof Colors.dark;

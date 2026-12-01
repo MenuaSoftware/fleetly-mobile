@@ -12,7 +12,7 @@ import {
 import { ThemedText } from "@/components/themed-text";
 import { VehicleDiagram, VIEW_ASPECT } from "@/components/vehicle-diagram";
 import { ThemedView } from "@/components/themed-view";
-import { Spacing } from "@/constants/theme";
+import { Spacing, Radius, BUTTON_HEIGHT } from "@/constants/theme";
 import { useTheme } from "@/hooks/use-theme";
 import { ApiError } from "@/lib/api";
 import { reportDamage, DamageView } from "@/lib/damage";
@@ -216,7 +216,7 @@ export function ReportDamageView({
           {photoStatus === "uploading" ? (
             <ActivityIndicator color="#fff" />
           ) : (
-            <ThemedText style={styles.buttonText}>
+            <ThemedText type="button">
               {photoStatus === "error" ? "Retry photo" : "Take or choose a photo"}
             </ThemedText>
           )}
@@ -298,7 +298,7 @@ export function ReportDamageView({
         multiline
         numberOfLines={2}
         editable={!isSubmitting}
-        style={[styles.input, { color: theme.text, borderColor: theme.backgroundSelected }]}
+        style={[styles.input, { color: theme.text, borderColor: theme.backgroundSelected, backgroundColor: theme.backgroundElement }]}
       />
 
       {error && (
@@ -319,7 +319,7 @@ export function ReportDamageView({
         {isSubmitting ? (
           <ActivityIndicator color="#fff" />
         ) : (
-          <ThemedText style={styles.buttonText}>
+          <ThemedText type="button">
             {phase === "closing" ? "Continue to photo" : "Report damage"}
           </ThemedText>
         )}
@@ -342,7 +342,7 @@ const styles = StyleSheet.create({
     flexBasis: "47%",
     flexGrow: 1,
     borderWidth: 2,
-    borderRadius: Spacing.three,
+    borderRadius: Radius.control,
     paddingVertical: Spacing.three,
     alignItems: "center",
     justifyContent: "center",
@@ -368,7 +368,7 @@ const styles = StyleSheet.create({
   },
   input: {
     borderWidth: 1,
-    borderRadius: Spacing.three,
+    borderRadius: Radius.field,
     paddingHorizontal: Spacing.three,
     paddingVertical: Spacing.three,
     fontSize: 16,
@@ -377,12 +377,11 @@ const styles = StyleSheet.create({
   error: { textAlign: "center", marginTop: Spacing.two },
   button: {
     marginTop: Spacing.three,
-    borderRadius: Spacing.three,
+    borderRadius: Radius.control, minHeight: BUTTON_HEIGHT,
     paddingVertical: Spacing.three,
     alignItems: "center",
     justifyContent: "center",
   },
   buttonDisabled: { opacity: 0.6 },
-  buttonText: { color: "#fff", fontWeight: "600", fontSize: 16 },
   secondaryButton: { alignItems: "center", paddingVertical: Spacing.three },
 });

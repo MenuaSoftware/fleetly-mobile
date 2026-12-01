@@ -6,7 +6,7 @@ import { VehicleDamageRegister } from "@/components/vehicle-damage-register";
 import { QrScanner } from "@/components/qr-scanner";
 import { ThemedText } from "@/components/themed-text";
 import { ThemedView } from "@/components/themed-view";
-import { Spacing } from "@/constants/theme";
+import { Spacing, Radius, BUTTON_HEIGHT, FontFamily } from "@/constants/theme";
 import { useTheme } from "@/hooks/use-theme";
 import { ApiError } from "@/lib/api";
 import { useIdempotencyKey } from "@/lib/idempotency";
@@ -205,7 +205,7 @@ export function StartTripView({ onStarted }: { onStarted: () => void }) {
                   pressed && styles.pressed,
                 ]}
               >
-                <ThemedText style={styles.buttonText}>Scan vehicle</ThemedText>
+                <ThemedText type="button">Scan vehicle</ThemedText>
               </Pressable>
               <OrDivider label="or enter the id by hand" />
             </>
@@ -219,7 +219,7 @@ export function StartTripView({ onStarted }: { onStarted: () => void }) {
             autoCapitalize="none"
             autoCorrect={false}
             editable={!isLoading}
-            style={[styles.input, { color: theme.text, borderColor: theme.backgroundSelected }]}
+            style={[styles.input, { color: theme.text, borderColor: theme.backgroundSelected, backgroundColor: theme.backgroundElement }]}
           />
           {error && (
             <ThemedText themeColor="accent" style={styles.error}>
@@ -301,7 +301,7 @@ export function StartTripView({ onStarted }: { onStarted: () => void }) {
             placeholderTextColor={theme.textSecondary}
             keyboardType="number-pad"
             editable={!isLoading}
-            style={[styles.input, { color: theme.text, borderColor: theme.backgroundSelected }]}
+            style={[styles.input, { color: theme.text, borderColor: theme.backgroundSelected, backgroundColor: theme.backgroundElement }]}
           />
           {error && (
             <ThemedText themeColor="accent" style={styles.error}>
@@ -334,7 +334,7 @@ export function StartTripView({ onStarted }: { onStarted: () => void }) {
               pressed && styles.pressed,
             ]}
           >
-            <ThemedText style={styles.buttonText}>Next</ThemedText>
+            <ThemedText type="button">Next</ThemedText>
           </Pressable>
           <Pressable
             accessibilityRole="button"
@@ -385,7 +385,7 @@ export function StartTripView({ onStarted }: { onStarted: () => void }) {
                 autoCapitalize="none"
                 autoCorrect={false}
                 editable={!isLoading}
-                style={[styles.input, { color: theme.text, borderColor: theme.backgroundSelected }]}
+                style={[styles.input, { color: theme.text, borderColor: theme.backgroundSelected, backgroundColor: theme.backgroundElement }]}
               />
               <Pressable
                 testID="use-scanner"
@@ -422,7 +422,7 @@ export function StartTripView({ onStarted }: { onStarted: () => void }) {
             {isLoading ? (
               <ActivityIndicator color="#fff" />
             ) : (
-              <ThemedText style={styles.buttonText}>{scanner ? "Start trip" : "Start without scanner"}</ThemedText>
+              <ThemedText type="button">{scanner ? "Start trip" : "Start without scanner"}</ThemedText>
             )}
           </Pressable>
           <Pressable
@@ -445,24 +445,23 @@ const styles = StyleSheet.create({
   container: { flex: 1, justifyContent: "center", paddingHorizontal: Spacing.four, gap: Spacing.two },
   title: { textAlign: "center", marginBottom: Spacing.two },
   hint: { textAlign: "center", marginBottom: Spacing.two },
-  warningCard: { borderRadius: Spacing.three, padding: Spacing.three, gap: Spacing.one, marginBottom: Spacing.two },
-  vehicleCard: { borderRadius: Spacing.three, padding: Spacing.three, alignItems: "center", marginBottom: Spacing.three, gap: 2 },
+  warningCard: { borderRadius: Radius.card, padding: Spacing.three, gap: Spacing.one, marginBottom: Spacing.two },
+  vehicleCard: { borderRadius: Radius.card, padding: Spacing.three, alignItems: "center", marginBottom: Spacing.three, gap: 2 },
   input: {
     borderWidth: 1,
-    borderRadius: Spacing.three,
+    borderRadius: Radius.field,
     paddingHorizontal: Spacing.three,
     paddingVertical: Spacing.three,
     fontSize: 16,
     marginBottom: Spacing.two,
   },
   error: { textAlign: "center", marginBottom: Spacing.two },
-  button: { borderRadius: Spacing.three, paddingVertical: Spacing.three, alignItems: "center", justifyContent: "center" },
+  button: { borderRadius: Radius.control, minHeight: BUTTON_HEIGHT, paddingVertical: Spacing.three, alignItems: "center", justifyContent: "center" },
   buttonSecondary: { borderWidth: 1, backgroundColor: "transparent" },
   pressed: { opacity: 0.6 },
   buttonDisabled: { opacity: 0.6 },
-  buttonText: { color: "#fff", fontWeight: "600", fontSize: 16 },
   /** Inherits ThemedText's own foreground — the filled button's white would vanish on this one. */
-  buttonTextSecondary: { fontWeight: "600", fontSize: 16 },
+  buttonTextSecondary: { fontFamily: FontFamily.medium, fontSize: 17 },
   secondaryButton: {
     minHeight: 48, alignItems: "center", paddingVertical: Spacing.three },
 });

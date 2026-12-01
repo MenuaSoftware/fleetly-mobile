@@ -10,7 +10,7 @@ export function odometerWarning(
 ): string | null {
   const last = context.lastOdometer;
   if (last === null || last === undefined) return null;
-  const km = (n: number) => `${n.toLocaleString("nl-BE")} km`;
+  const km = formatKm;
   if (reading < last) {
     return `This is lower than the last reading for this vehicle (${km(last)}). Check the dashboard.`;
   }
@@ -19,4 +19,13 @@ export function odometerWarning(
     return `This is ${km(reading - last)} more than the last reading (${km(last)}). Check the dashboard.`;
   }
   return null;
+}
+
+/**
+ * "118 358 km": a narrow space between thousands, the same in every
+ * language the app may get, never a "." that reads as a decimal in
+ * English or a "," that does in Dutch.
+ */
+export function formatKm(n: number): string {
+  return `${String(n).replace(/\B(?=(\d{3})+(?!\d))/g, "\u202f")} km`;
 }

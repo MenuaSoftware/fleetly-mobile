@@ -4,7 +4,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { ThemedText } from "@/components/themed-text";
 import { ThemedView } from "@/components/themed-view";
 import { useAuth } from "@/lib/auth-context";
-import { Spacing } from "@/constants/theme";
+import { Spacing, Radius, BUTTON_HEIGHT } from "@/constants/theme";
 import { useTheme } from "@/hooks/use-theme";
 
 /**
@@ -51,7 +51,7 @@ export function PendingApprovalScreen() {
           {isRetrying ? (
             <ActivityIndicator color="#fff" />
           ) : (
-            <ThemedText style={styles.buttonText}>I&rsquo;ve been approved</ThemedText>
+            <ThemedText type="button">I&rsquo;ve been approved</ThemedText>
           )}
         </TouchableOpacity>
 
@@ -75,13 +75,12 @@ const styles = StyleSheet.create({
   hint: { textAlign: "center", marginBottom: Spacing.four },
   error: { textAlign: "center", marginBottom: Spacing.two },
   button: {
-    borderRadius: Spacing.three,
+    borderRadius: Radius.control, minHeight: BUTTON_HEIGHT,
     paddingVertical: Spacing.three,
     alignItems: "center",
     justifyContent: "center",
   },
   buttonDisabled: { opacity: 0.6 },
-  buttonText: { color: "#fff", fontWeight: "600", fontSize: 16 },
   secondaryButton: {
     alignItems: "center",
     paddingVertical: Spacing.three,
