@@ -1,5 +1,4 @@
 import { apiFetch } from "./api";
-import { randomUUID } from "./uuid";
 
 export type IncidentType = "new_damage" | "breakdown";
 
@@ -8,6 +7,8 @@ export interface ReportIncidentInput {
   vehicleId: string;
   tripId?: string;
   note: string;
+  /** One per logical report, reused on retry. See useIdempotencyKey(). */
+  idempotencyKey: string;
 }
 
 export interface IncidentReport {
@@ -23,6 +24,6 @@ export interface IncidentReport {
 export function reportIncident(input: ReportIncidentInput): Promise<IncidentReport> {
   return apiFetch<IncidentReport>("/incidents", {
     method: "POST",
-    body: { ...input, idempotencyKey: randomUUID() },
+    body: input,
   });
 }

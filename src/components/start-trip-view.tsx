@@ -9,6 +9,7 @@ import { ThemedView } from "@/components/themed-view";
 import { Spacing } from "@/constants/theme";
 import { useTheme } from "@/hooks/use-theme";
 import { ApiError } from "@/lib/api";
+import { useIdempotencyKey } from "@/lib/idempotency";
 import { getVehicle, startTrip, VehicleInfo } from "@/lib/trips";
 
 /**
@@ -41,6 +42,10 @@ export function StartTripView({ onStarted }: { onStarted: () => void }) {
   const [registerKey, setRegisterKey] = useState(0);
   const [acknowledgedDamageIds, setAcknowledgedDamageIds] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
+  // Same key on every retry of this start, so a start that succeeded on
+  // the server but whose answer was lost comes back as that trip,
+  // instead of "this vehicle is already in use".
+  const startKey = useIdempotencyKey();
 
   // Takes the id explicitly rather than reading state: the scan path
   // has the id in hand and must not depend on a setVehicleId render
@@ -77,7 +82,13 @@ export function StartTripView({ onStarted }: { onStarted: () => void }) {
     setIsLoading(true);
     setError(null);
     try {
-      await startTrip({ vehicleId: vehicle.id, startOdometer, acknowledgedDamageIds });
+      await startTrip({
+        vehicleId: vehicle.id,
+        startOdometer,
+        acknowledgedDamageIds,
+        idempotencyKey: startKey.current(),
+      });
+      startKey.done();
       onStarted();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Could not start the trip.");
