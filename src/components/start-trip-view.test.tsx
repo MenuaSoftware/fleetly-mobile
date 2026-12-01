@@ -109,3 +109,67 @@ describe("the scanner step after the odometer (fleetly#17)", () => {
     expect(screen.getByText("This scanner is no longer in use. Contact your dispatcher.")).toBeTruthy();
   });
 });
+
+describe("the odometer plausibility warning (fleetly#19)", () => {
+  async function enterOdometer(reading: string) {
+    mockGetVehicle.mockResolvedValue({
+      id: VEHICLE, plate: "1-ABC-123", bodyType: "van", status: "active", inUse: false,
+      lastOdometer: 48250, odometerWarnJumpKm: 500,
+    });
+    mockListDamage.mockResolvedValue([]);
+    await findVehicle();
+    await act(async () => {
+      await fireEvent.press(screen.getByTestId("register-confirm"));
+    });
+    await act(async () => {
+      await fireEvent.changeText(screen.getByPlaceholderText("Odometer (km)"), reading);
+    });
+    await act(async () => {
+      await fireEvent.press(screen.getByTestId("odometer-next"));
+    });
+  }
+
+  async function startWithoutScanner() {
+    await act(async () => {
+      await fireEvent.press(screen.getByTestId("start-trip"));
+    });
+  }
+
+  beforeEach(() => {
+    mockStartTrip.mockReset().mockResolvedValue({ id: "t1", state: "active", startedAt: "x" });
+  });
+
+  it("goes straight on for a plausible reading, and sends no override", async () => {
+    await enterOdometer("48300");
+    expect(screen.queryByTestId("odometer-confirm-anyway")).toBeNull();
+    await startWithoutScanner();
+    expect(mockStartTrip.mock.calls[0][0]).not.toHaveProperty("startOdometerOverridden");
+  });
+
+  it("warns about a reading below the last one, and lets the driver go on", async () => {
+    await enterOdometer("48100");
+    expect(screen.getByText(/lower than the last reading/)).toBeTruthy();
+    expect(screen.queryByTestId("start-trip")).toBeNull();
+    await act(async () => {
+      await fireEvent.press(screen.getByTestId("odometer-confirm-anyway"));
+    });
+    await startWithoutScanner();
+    expect(mockStartTrip).toHaveBeenCalledWith(
+      expect.objectContaining({ startOdometer: 48100, startOdometerOverridden: true }),
+    );
+  });
+
+  it("drops the warning once the driver corrects the reading", async () => {
+    await enterOdometer("482500");
+    expect(screen.getByText(/more than the last reading/)).toBeTruthy();
+    await act(async () => {
+      await fireEvent.changeText(screen.getByPlaceholderText("Odometer (km)"), "48260");
+    });
+    expect(screen.queryByTestId("odometer-confirm-anyway")).toBeNull();
+    await act(async () => {
+      await fireEvent.press(screen.getByTestId("odometer-next"));
+    });
+    await startWithoutScanner();
+    expect(mockStartTrip.mock.calls[0][0]).not.toHaveProperty("startOdometerOverridden");
+  });
+});

@@ -10,6 +10,7 @@ import { Spacing } from "@/constants/theme";
 import { useTheme } from "@/hooks/use-theme";
 import { ApiError } from "@/lib/api";
 import { parseScannedCode } from "@/lib/qr-payload";
+import { odometerWarning } from "@/lib/odometer";
 import { getScanner, getVehicle, ScannerInfo, startTrip, VehicleInfo } from "@/lib/trips";
 
 /**
@@ -35,6 +36,9 @@ export function StartTripView({ onStarted }: { onStarted: () => void }) {
   const [vehicleId, setVehicleId] = useState("");
   const [vehicle, setVehicle] = useState<VehicleInfo | null>(null);
   const [odometer, setOdometer] = useState("");
+  // fleetly#19: a plausibility warning the driver can confirm past.
+  const [odometerWarningText, setOdometerWarningText] = useState<string | null>(null);
+  const [odometerOverridden, setOdometerOverridden] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [isScanning, setIsScanning] = useState(false);
   const [isReportingDamage, setIsReportingDamage] = useState(false);
@@ -92,7 +96,27 @@ export function StartTripView({ onStarted }: { onStarted: () => void }) {
       return;
     }
     setError(null);
+    const warning = vehicle
+      ? odometerWarning(startOdometer, { lastOdometer: vehicle.lastOdometer, warnJumpKm: vehicle.odometerWarnJumpKm })
+      : null;
+    if (warning) {
+      setOdometerWarningText(warning);
+      return;
+    }
+    setOdometerOverridden(false);
     setStep("scanner");
+  }
+
+  function confirmOdometerAnyway() {
+    setOdometerWarningText(null);
+    setOdometerOverridden(true);
+    setStep("scanner");
+  }
+
+  function changeOdometer(value: string) {
+    setOdometer(value);
+    setOdometerWarningText(null);
+    setOdometerOverridden(false);
   }
 
   async function findScanner(raw: string) {
@@ -129,6 +153,7 @@ export function StartTripView({ onStarted }: { onStarted: () => void }) {
         startOdometer,
         acknowledgedDamageIds,
         ...(scanner ? { scannerId: scanner.id } : {}),
+        ...(odometerOverridden ? { startOdometerOverridden: true } : {}),
       });
       onStarted();
     } catch (err) {
@@ -264,7 +289,7 @@ export function StartTripView({ onStarted }: { onStarted: () => void }) {
           </ThemedText>
           <TextInput
             value={odometer}
-            onChangeText={setOdometer}
+            onChangeText={changeOdometer}
             placeholder="Odometer (km)"
             placeholderTextColor={theme.textSecondary}
             keyboardType="number-pad"
@@ -275,6 +300,20 @@ export function StartTripView({ onStarted }: { onStarted: () => void }) {
             <ThemedText themeColor="accent" style={styles.error}>
               {error}
             </ThemedText>
+          )}
+          {odometerWarningText && (
+            <ThemedView type="backgroundElement" style={styles.warningCard}>
+              <ThemedText type="smallBold">Is this right?</ThemedText>
+              <ThemedText type="small">{odometerWarningText}</ThemedText>
+              <Pressable
+                testID="odometer-confirm-anyway"
+                accessibilityRole="button"
+                onPress={confirmOdometerAnyway}
+                style={({ pressed }) => [styles.secondaryButton, pressed && styles.pressed]}
+              >
+                <ThemedText type="smallBold">The reading is correct</ThemedText>
+              </Pressable>
+            </ThemedView>
           )}
           <Pressable
             testID="odometer-next"
@@ -399,6 +438,7 @@ const styles = StyleSheet.create({
   container: { flex: 1, justifyContent: "center", paddingHorizontal: Spacing.four, gap: Spacing.two },
   title: { textAlign: "center", marginBottom: Spacing.two },
   hint: { textAlign: "center", marginBottom: Spacing.two },
+  warningCard: { borderRadius: Spacing.three, padding: Spacing.three, gap: Spacing.one, marginBottom: Spacing.two },
   vehicleCard: { borderRadius: Spacing.three, padding: Spacing.three, alignItems: "center", marginBottom: Spacing.three, gap: 2 },
   input: {
     borderWidth: 1,
