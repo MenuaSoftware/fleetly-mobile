@@ -2,12 +2,14 @@ import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import { StartTripView, VEHICLE_IN_USE } from "./start-trip-view";
 import { getScanner, getVehicle, startTrip } from "@/lib/trips";
 import { listDamage } from "@/lib/damage";
+import { currentPosition } from "@/lib/location";
 
 // The real modules pull in api.ts -> crypto.ts -> @noble/curves (ESM
 // jest does not transform); the camera is not under test.
 jest.mock("@/lib/api", () => ({ ApiError: class ApiError extends Error {} }));
 jest.mock("@/lib/trips", () => ({ getVehicle: jest.fn(), getScanner: jest.fn(), startTrip: jest.fn() }));
 jest.mock("@/lib/damage", () => ({ listDamage: jest.fn() }));
+jest.mock("@/lib/location", () => ({ currentPosition: jest.fn().mockResolvedValue({}) }));
 jest.mock("@/components/qr-scanner", () => ({ QrScanner: () => null }));
 jest.mock("@/lib/photo-upload", () => ({ pickPhoto: jest.fn(), uploadDamagePhoto: jest.fn() }));
 
@@ -86,6 +88,15 @@ describe("the scanner step after the odometer (fleetly#17)", () => {
       await fireEvent.press(screen.getByTestId("start-trip"));
     });
     expect(mockStartTrip).toHaveBeenCalledWith(expect.objectContaining({ scannerId: SCANNER, startOdometer: 1000 }));
+  });
+
+  it("sends the position with the start when there is one (fleetly#20)", async () => {
+    (currentPosition as jest.Mock).mockResolvedValueOnce({ locationLat: 50.94, locationLng: 4.32 });
+    await reachScannerStep();
+    await act(async () => {
+      await fireEvent.press(screen.getByTestId("start-trip"));
+    });
+    expect(mockStartTrip).toHaveBeenCalledWith(expect.objectContaining({ locationLat: 50.94, locationLng: 4.32 }));
   });
 
   it("can start without a scanner, sending none", async () => {

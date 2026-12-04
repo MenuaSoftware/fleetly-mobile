@@ -7,6 +7,7 @@ import { useTheme } from "@/hooks/use-theme";
 import { ApiError } from "@/lib/api";
 import { useIdempotencyKey } from "@/lib/idempotency";
 import { reportIncident, IncidentType } from "@/lib/incidents";
+import { currentPosition } from "@/lib/location";
 
 const TYPES: { value: IncidentType; label: string; hint: string }[] = [
   { value: "breakdown", label: "Breakdown", hint: "Vehicle can't continue the trip" },
@@ -41,7 +42,8 @@ export function ReportIncidentView({
     setIsSubmitting(true);
     setError(null);
     try {
-      await reportIncident({ type, vehicleId, tripId, note: note.trim(), idempotencyKey: reportKey.current() });
+      const where = await currentPosition();
+      await reportIncident({ type, vehicleId, tripId, note: note.trim(), ...where, idempotencyKey: reportKey.current() });
       reportKey.done();
       onDone();
     } catch (err) {

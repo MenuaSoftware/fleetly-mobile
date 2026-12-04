@@ -72,6 +72,8 @@ export function startTrip(input: {
   scannerId?: string;
   /** The driver confirmed the reading past the plausibility warning (fleetly#19). */
   startOdometerOverridden?: boolean;
+  locationLat?: number;
+  locationLng?: number;
 }): Promise<{ id: string; state: "active"; startedAt: string }> {
   return apiFetch(`/trips`, {
     method: "POST",
@@ -91,6 +93,8 @@ export function endTrip(
     acknowledgedDamageIds?: string[];
     /** The driver confirmed the reading past the plausibility warning (fleetly#19). */
     endOdometerOverridden?: boolean;
+    locationLat?: number;
+    locationLng?: number;
     idempotencyKey: string;
   },
 ): Promise<{ id: string; state: "completed"; endedAt: string; distance: number }> {
