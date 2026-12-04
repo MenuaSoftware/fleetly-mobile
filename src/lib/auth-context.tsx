@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
+import { setLocationCollection } from "./location";
 import {
   apiFetch,
   ApiError,
@@ -79,8 +80,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // instead of triggering react-hooks/exhaustive-deps.
   const loadDriverId = useCallback(async () => {
     try {
-      const me = await apiFetch<{ driverId: string }>("/auth/me");
+      const me = await apiFetch<{ driverId: string; collectLocation?: boolean }>("/auth/me");
       setDriverId(me.driverId);
+      setLocationCollection(me.collectLocation === true);
     } catch {
       // Non-fatal — the trip screens degrade to "loading" rather than
       // crash if this one call fails; apiFetch's own session-expiry

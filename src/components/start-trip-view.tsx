@@ -11,6 +11,7 @@ import { useTheme } from "@/hooks/use-theme";
 import { ApiError } from "@/lib/api";
 import { useIdempotencyKey } from "@/lib/idempotency";
 import { parseScannedCode } from "@/lib/qr-payload";
+import { currentPosition } from "@/lib/location";
 import { odometerWarning } from "@/lib/odometer";
 import { getScanner, getVehicle, ScannerInfo, startTrip, VehicleInfo } from "@/lib/trips";
 
@@ -153,7 +154,9 @@ export function StartTripView({ onStarted }: { onStarted: () => void }) {
     setIsLoading(true);
     setError(null);
     try {
+      const where = await currentPosition();
       await startTrip({
+        ...where,
         vehicleId: vehicle.id,
         startOdometer,
         acknowledgedDamageIds,

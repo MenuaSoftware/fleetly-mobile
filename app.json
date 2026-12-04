@@ -40,6 +40,12 @@
           "cameraPermission": "Fleetly uses the camera to scan badge and vehicle QR codes.",
           "recordAudioAndroid": false
         }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Fleetly records where you start and end a trip and where you report damage or an incident. Only at those moments, never in the background."
+        }
       ]
     ],
     "experiments": {

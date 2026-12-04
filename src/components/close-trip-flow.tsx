@@ -14,6 +14,7 @@ import { takePhoto, PhotoType } from "@/lib/photo-upload";
 import { discardJob, enqueue, type QueuedJob } from "@/lib/upload-queue";
 import { useUploadQueue } from "@/lib/use-upload-queue";
 import { parseScannedCode } from "@/lib/qr-payload";
+import { currentPosition } from "@/lib/location";
 import { formatKm, odometerWarning } from "@/lib/odometer";
 import { endTrip, getVehicle, listTripPhotos, TripPhotoSummary, TripSummary, VehicleInfo } from "@/lib/trips";
 
@@ -212,7 +213,9 @@ export function CloseTripFlow({
     setIsEnding(true);
     setError(null);
     try {
+      const where = await currentPosition();
       await endTrip(trip.id, {
+        ...where,
         vehicleId: scannedVehicleId,
         endOdometer: Number(odometer),
         acknowledgedDamageIds,

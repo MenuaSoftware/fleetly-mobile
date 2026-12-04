@@ -11,6 +11,9 @@ export interface ReportDamageInput {
   note?: string;
   /** When the driver made the report. Sent so a report that waited in the offline queue keeps its real time. */
   capturedAt?: string;
+  /** Only when the company switched location on (fleetly#20). */
+  locationLat?: number;
+  locationLng?: number;
   /** One per logical report, reused on retry. See useIdempotencyKey(). */
   idempotencyKey: string;
 }

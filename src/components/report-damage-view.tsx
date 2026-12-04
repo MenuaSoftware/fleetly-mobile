@@ -18,6 +18,7 @@ import { ApiError } from "@/lib/api";
 import { reportDamage, DamageView } from "@/lib/damage";
 import { enqueue } from "@/lib/upload-queue";
 import { useIdempotencyKey } from "@/lib/idempotency";
+import { currentPosition } from "@/lib/location";
 import { takePhoto, uploadDamagePhoto } from "@/lib/photo-upload";
 
 const VIEWS: { value: DamageView; label: string }[] = [
@@ -107,6 +108,7 @@ export function ReportDamageView({
     if (!position) return;
     setIsSubmitting(true);
     setError(null);
+    const where = await currentPosition();
     // Mid-route damage is the one report the brief lets wait for signal
     // (§9, §17): stored on the phone first, sent when there is a
     // connection, never blocking the driver. Opening damage is needed
@@ -125,6 +127,7 @@ export function ReportDamageView({
             reportedPhase: "mid_route",
             note: note.trim() || undefined,
             capturedAt: new Date().toISOString(),
+            ...where,
           },
         });
         onDone();
@@ -137,6 +140,7 @@ export function ReportDamageView({
     }
     try {
       const report = await reportDamage(vehicleId, {
+        ...where,
         view,
         positionX: position.x,
         positionY: position.y,

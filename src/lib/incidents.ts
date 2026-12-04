@@ -7,6 +7,9 @@ export interface ReportIncidentInput {
   vehicleId: string;
   tripId?: string;
   note: string;
+  /** Only when the company switched location on (fleetly#20). */
+  locationLat?: number;
+  locationLng?: number;
   /** One per logical report, reused on retry. See useIdempotencyKey(). */
   idempotencyKey: string;
 }
