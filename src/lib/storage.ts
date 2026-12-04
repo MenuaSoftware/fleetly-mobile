@@ -37,6 +37,23 @@ export async function getDeviceCredentials(): Promise<StoredDevice | null> {
 }
 
 /**
+ * The device's private key alone. Present without a badge token after a
+ * sign-out: the phone is still bound and approved, the driver only has
+ * to scan their badge again (fleetly#12).
+ */
+export async function getDevicePrivateKey(): Promise<string | null> {
+  return kvStore.getItem(DEVICE_KEY);
+}
+
+/**
+ * Forgets the badge token but keeps the device key, so signing in again
+ * needs the physical badge but never a new dispatcher approval.
+ */
+export async function clearBadgeToken(): Promise<void> {
+  await kvStore.deleteItem(BADGE_TOKEN_KEY);
+}
+
+/**
  * Wipes the device's enrollment entirely — used when a badge is
  * reported invalid (revoked/reissued to someone else), the one case
  * where this device's credentials can never work again and re-

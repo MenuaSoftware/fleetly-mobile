@@ -6,7 +6,7 @@ import { QrScanner } from "@/components/qr-scanner";
 import { ThemedText } from "@/components/themed-text";
 import { ThemedView } from "@/components/themed-view";
 import { useAuth } from "@/lib/auth-context";
-import { Spacing } from "@/constants/theme";
+import { Spacing, Radius, BUTTON_HEIGHT, FontFamily } from "@/constants/theme";
 import { useTheme } from "@/hooks/use-theme";
 
 /**
@@ -21,8 +21,9 @@ import { useTheme } from "@/hooks/use-theme";
  * untouched by either route — it only ever needed the raw token
  * string, however it was obtained.
  */
-export function EnrollScreen() {
-  const { enroll, errorMessage } = useAuth();
+export function EnrollScreen({ mode = "enroll" }: { mode?: "enroll" | "sign-in" }) {
+  const { enroll, signIn, unlinkDevice, errorMessage } = useAuth();
+  const isSignIn = mode === "sign-in";
   const [badgeToken, setBadgeToken] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isScanning, setIsScanning] = useState(false);
@@ -30,7 +31,7 @@ export function EnrollScreen() {
 
   async function submitToken(token: string) {
     setIsSubmitting(true);
-    await enroll(token);
+    await (isSignIn ? signIn(token) : enroll(token));
     setIsSubmitting(false);
   }
 
@@ -55,11 +56,12 @@ export function EnrollScreen() {
           Fleetly
         </ThemedText>
         <ThemedText type="subtitle" style={styles.subtitle}>
-          Set up this phone
+          {isSignIn ? "Sign in" : "Set up this phone"}
         </ThemedText>
         <ThemedText themeColor="textSecondary" style={styles.hint}>
-          Scan the QR code on your badge, or enter the code your
-          dispatcher gave you.
+          {isSignIn
+            ? "This phone is still yours. Scan your badge to sign in."
+            : "Scan the QR code on your badge, or enter the code your dispatcher gave you."}
         </ThemedText>
 
         {isScanning ? (
@@ -82,7 +84,7 @@ export function EnrollScreen() {
                 pressed && styles.pressed,
               ]}
             >
-              <ThemedText style={styles.buttonText}>Scan badge</ThemedText>
+              <ThemedText type="button">Scan badge</ThemedText>
             </Pressable>
             <OrDivider label="or enter it by hand" />
           </>
@@ -98,7 +100,7 @@ export function EnrollScreen() {
           editable={!isSubmitting}
           style={[
             styles.input,
-            { color: theme.text, borderColor: theme.backgroundSelected },
+            { color: theme.text, borderColor: theme.backgroundSelected, backgroundColor: theme.backgroundElement },
           ]}
         />
 
@@ -132,6 +134,20 @@ export function EnrollScreen() {
             <ThemedText style={styles.buttonTextSecondary}>Continue</ThemedText>
           )}
         </Pressable>
+
+        {isSignIn && (
+          <Pressable
+            testID="unlink-device"
+            accessibilityRole="button"
+            onPress={unlinkDevice}
+            disabled={isSubmitting}
+            style={({ pressed }) => [styles.linkButton, pressed && styles.pressed]}
+          >
+            <ThemedText themeColor="textSecondary" type="small">
+              Not your phone any more? Unlink it
+            </ThemedText>
+          </Pressable>
+        )}
       </SafeAreaView>
     </ThemedView>
   );
@@ -150,7 +166,7 @@ const styles = StyleSheet.create({
   hint: { textAlign: "center", marginBottom: Spacing.three },
   input: {
     borderWidth: 1,
-    borderRadius: Spacing.three,
+    borderRadius: Radius.field,
     paddingHorizontal: Spacing.three,
     paddingVertical: Spacing.three,
     fontSize: 16,
@@ -158,16 +174,16 @@ const styles = StyleSheet.create({
   },
   error: { textAlign: "center", marginBottom: Spacing.two },
   button: {
-    minHeight: 48,
-    borderRadius: Spacing.three,
+    minHeight: BUTTON_HEIGHT,
+    borderRadius: Radius.control,
     paddingVertical: Spacing.three,
     alignItems: "center",
     justifyContent: "center",
   },
   buttonSecondary: { borderWidth: 1, backgroundColor: "transparent" },
+  linkButton: { alignItems: "center", paddingVertical: Spacing.three, minHeight: 44 },
   pressed: { opacity: 0.6 },
   buttonDisabled: { opacity: 0.6 },
-  buttonText: { color: "#fff", fontWeight: "600", fontSize: 16 },
   /** Inherits ThemedText's own foreground — the filled button's white would vanish on this one. */
-  buttonTextSecondary: { fontWeight: "600", fontSize: 16 },
+  buttonTextSecondary: { fontFamily: FontFamily.medium, fontSize: 17 },
 });

@@ -3,7 +3,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from "reac
 import { ThemedText } from "@/components/themed-text";
 import { ThemedView } from "@/components/themed-view";
 import { VehicleDiagram, VIEW_ASPECT, type BodyType } from "@/components/vehicle-diagram";
-import { Spacing } from "@/constants/theme";
+import { Spacing, Radius, BUTTON_HEIGHT, FontFamily } from "@/constants/theme";
 import { useTheme } from "@/hooks/use-theme";
 import { listDamage, type DamageSummary, type DamageView } from "@/lib/damage";
 
@@ -106,7 +106,7 @@ export function VehicleDamageRegister({
             pressed && styles.pressed,
           ]}
         >
-          <ThemedText style={styles.buttonText}>Try again</ThemedText>
+          <ThemedText type="button">Try again</ThemedText>
         </Pressable>
         <Pressable
           accessibilityRole="button"
@@ -269,7 +269,7 @@ export function VehicleDamageRegister({
             pressed && styles.pressed,
           ]}
         >
-          <ThemedText style={styles.buttonText}>Report new damage</ThemedText>
+          <ThemedText type="button">Report new damage</ThemedText>
         </Pressable>
         {/*
           Confirming sends the exact ids on screen, not a count and not a
@@ -300,7 +300,7 @@ export function VehicleDamageRegister({
 const MARKER = 30;
 
 const styles = StyleSheet.create({
-  container: { flex: 1, gap: Spacing.two },
+  container: { flex: 1, gap: Spacing.two, paddingHorizontal: Spacing.four, paddingTop: Spacing.five },
   centred: {
     flex: 1,
     justifyContent: "center",
@@ -314,11 +314,11 @@ const styles = StyleSheet.create({
   close: { minHeight: 44, minWidth: 44, alignItems: "flex-end", justifyContent: "center" },
   closeGlyph: { fontSize: 20, lineHeight: 24 },
 
-  segmented: { flexDirection: "row", borderRadius: 999, padding: 3, gap: 3 },
+  segmented: { flexDirection: "row", borderRadius: Radius.control, padding: 3, gap: 3 },
   segment: {
     flex: 1,
     minHeight: 40,
-    borderRadius: 999,
+    borderRadius: Radius.control,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -348,24 +348,24 @@ const styles = StyleSheet.create({
     marginTop: -MARKER / 2,
   },
   listMarker: { position: "relative", marginLeft: 0, marginTop: 0 },
-  markerText: { color: "#fff", fontWeight: "700", fontSize: 13, lineHeight: 16 },
+  markerText: { color: "#fff", fontFamily: FontFamily.semibold, fontSize: 13, lineHeight: 16 },
 
   list: { gap: Spacing.two },
   listRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: Spacing.three,
-    borderRadius: Spacing.three,
+    borderRadius: Radius.card,
     padding: Spacing.three,
   },
   listRowText: { flex: 1, gap: 2 },
 
-  emptyCard: { borderRadius: Spacing.three, padding: Spacing.four, gap: Spacing.two },
+  emptyCard: { borderRadius: Radius.card, padding: Spacing.four, gap: Spacing.two },
 
   actions: { gap: Spacing.two, paddingTop: Spacing.two },
   button: {
-    minHeight: 48,
-    borderRadius: Spacing.three,
+    minHeight: BUTTON_HEIGHT,
+    borderRadius: Radius.control,
     paddingVertical: Spacing.three,
     alignItems: "center",
     justifyContent: "center",
@@ -373,7 +373,6 @@ const styles = StyleSheet.create({
   buttonSecondary: { borderWidth: 1, backgroundColor: "transparent" },
   /** 48px tall so the error-state fallback is a real touch target. */
   linkButton: { minHeight: 48, alignItems: "center", justifyContent: "center" },
-  buttonText: { color: "#fff", fontWeight: "600", fontSize: 16 },
-  buttonTextSecondary: { fontWeight: "600", fontSize: 16 },
+  buttonTextSecondary: { fontFamily: FontFamily.medium, fontSize: 17 },
   pressed: { opacity: 0.6 },
 });

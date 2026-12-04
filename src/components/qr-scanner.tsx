@@ -12,7 +12,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { ThemedText } from "@/components/themed-text";
 import { ThemedView } from "@/components/themed-view";
-import { Spacing } from "@/constants/theme";
+import { Spacing, Radius, BUTTON_HEIGHT } from "@/constants/theme";
 import { useTheme } from "@/hooks/use-theme";
 import { parseScannedCode, type ScanKind } from "@/lib/qr-payload";
 
@@ -101,7 +101,7 @@ export function QrScanner({
     onScanned(parsed.value);
   }
 
-  const label = kind === "badge" ? "badge" : "vehicle";
+  const label = kind;
 
   if (!permission) {
     // Permissions still loading — expo-camera returns null on the very
@@ -136,7 +136,7 @@ export function QrScanner({
               pressed && styles.pressed,
             ]}
           >
-            <ThemedText style={styles.buttonText}>Allow camera</ThemedText>
+            <ThemedText type="button">Allow camera</ThemedText>
           </Pressable>
         )}
         <Pressable
@@ -236,7 +236,7 @@ const styles = StyleSheet.create({
   viewfinder: {
     width: "100%",
     aspectRatio: 1,
-    borderRadius: Spacing.four,
+    borderRadius: Radius.card,
     overflow: "hidden",
     backgroundColor: "#000",
     position: "relative",
@@ -276,19 +276,18 @@ const styles = StyleSheet.create({
   sweep: { position: "absolute", left: 0, right: 0, height: 2, borderRadius: 2 },
 
   errorPill: {
-    borderRadius: Spacing.three,
+    borderRadius: Radius.control,
     paddingHorizontal: Spacing.three,
     paddingVertical: Spacing.two,
   },
 
   button: {
-    minHeight: 48,
-    borderRadius: Spacing.three,
+    minHeight: BUTTON_HEIGHT,
+    borderRadius: Radius.control,
     paddingVertical: Spacing.three,
     alignItems: "center",
     justifyContent: "center",
   },
-  buttonText: { color: "#fff", fontWeight: "600", fontSize: 16 },
   /** 48px tall so the fallback is a real touch target, not a thin line of text. */
   linkButton: {
     minHeight: 48,

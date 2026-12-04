@@ -2,9 +2,10 @@ import { useState } from "react";
 import { ActivityIndicator, ScrollView, StyleSheet, TextInput, TouchableOpacity } from "react-native";
 import { ThemedText } from "@/components/themed-text";
 import { ThemedView } from "@/components/themed-view";
-import { Spacing } from "@/constants/theme";
+import { Spacing, Radius, BUTTON_HEIGHT } from "@/constants/theme";
 import { useTheme } from "@/hooks/use-theme";
 import { ApiError } from "@/lib/api";
+import { useIdempotencyKey } from "@/lib/idempotency";
 import { reportIncident, IncidentType } from "@/lib/incidents";
 
 const TYPES: { value: IncidentType; label: string; hint: string }[] = [
@@ -33,13 +34,15 @@ export function ReportIncidentView({
   const [note, setNote] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const reportKey = useIdempotencyKey();
 
   async function handleSubmit() {
     if (!note.trim()) return;
     setIsSubmitting(true);
     setError(null);
     try {
-      await reportIncident({ type, vehicleId, tripId, note: note.trim() });
+      await reportIncident({ type, vehicleId, tripId, note: note.trim(), idempotencyKey: reportKey.current() });
+      reportKey.done();
       onDone();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Could not report this incident.");
@@ -85,7 +88,7 @@ export function ReportIncidentView({
         multiline
         numberOfLines={4}
         editable={!isSubmitting}
-        style={[styles.input, { color: theme.text, borderColor: theme.backgroundSelected }]}
+        style={[styles.input, { color: theme.text, borderColor: theme.backgroundSelected, backgroundColor: theme.backgroundElement }]}
       />
 
       {error && (
@@ -106,7 +109,7 @@ export function ReportIncidentView({
         {isSubmitting ? (
           <ActivityIndicator color="#fff" />
         ) : (
-          <ThemedText style={styles.buttonText}>Send to dispatcher</ThemedText>
+          <ThemedText type="button">Send to dispatcher</ThemedText>
         )}
       </TouchableOpacity>
       <TouchableOpacity onPress={onCancel} disabled={isSubmitting} style={styles.secondaryButton}>
@@ -124,14 +127,14 @@ const styles = StyleSheet.create({
   typeGrid: { gap: Spacing.two },
   typeButton: {
     borderWidth: 2,
-    borderRadius: Spacing.three,
+    borderRadius: Radius.control,
     paddingVertical: Spacing.three,
     paddingHorizontal: Spacing.three,
     gap: 2,
   },
   input: {
     borderWidth: 1,
-    borderRadius: Spacing.three,
+    borderRadius: Radius.field,
     paddingHorizontal: Spacing.three,
     paddingVertical: Spacing.three,
     fontSize: 16,
@@ -141,12 +144,11 @@ const styles = StyleSheet.create({
   error: { textAlign: "center", marginTop: Spacing.two },
   button: {
     marginTop: Spacing.three,
-    borderRadius: Spacing.three,
+    borderRadius: Radius.control, minHeight: BUTTON_HEIGHT,
     paddingVertical: Spacing.three,
     alignItems: "center",
     justifyContent: "center",
   },
   buttonDisabled: { opacity: 0.6 },
-  buttonText: { color: "#fff", fontWeight: "600", fontSize: 16 },
   secondaryButton: { alignItems: "center", paddingVertical: Spacing.three },
 });

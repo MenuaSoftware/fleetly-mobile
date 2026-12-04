@@ -1,10 +1,12 @@
 import "@/lib/polyfills";
 
+import { useFonts } from "expo-font";
 import { Slot } from "expo-router";
-import { ActivityIndicator } from "react-native";
+import { ActivityIndicator, Platform } from "react-native";
 import { EnrollScreen } from "@/components/enroll-screen";
 import { PendingApprovalScreen } from "@/components/pending-approval-screen";
 import { ThemedView } from "@/components/themed-view";
+import { FONT_FILES } from "@/constants/theme";
 import { AuthProvider, useAuth } from "@/lib/auth-context";
 
 /**
@@ -27,11 +29,19 @@ function AppGate() {
     );
   }
   if (status === "needs-enroll") return <EnrollScreen />;
+  if (status === "signed-out") return <EnrollScreen mode="sign-in" />;
   if (status === "pending-approval") return <PendingApprovalScreen />;
   return <Slot />;
 }
 
 export default function RootLayout() {
+  // Archivo before the first screen, so nothing reflows from the system
+  // face. A missing font file is not worth a blank app: render anyway.
+  const [fontsLoaded, fontError] = useFonts(FONT_FILES);
+  // On the web (development only) the static page is rendered ahead of
+  // time; holding it back there would differ from that render.
+  if (!fontsLoaded && !fontError && Platform.OS !== "web") return null;
+
   return (
     <AuthProvider>
       <AppGate />

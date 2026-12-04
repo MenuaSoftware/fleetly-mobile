@@ -12,11 +12,13 @@ import {
 import { ThemedText } from "@/components/themed-text";
 import { VehicleDiagram, VIEW_ASPECT } from "@/components/vehicle-diagram";
 import { ThemedView } from "@/components/themed-view";
-import { Spacing } from "@/constants/theme";
+import { Spacing, Radius, BUTTON_HEIGHT } from "@/constants/theme";
 import { useTheme } from "@/hooks/use-theme";
 import { ApiError } from "@/lib/api";
 import { reportDamage, DamageView } from "@/lib/damage";
-import { pickPhoto, uploadDamagePhoto } from "@/lib/photo-upload";
+import { enqueue } from "@/lib/upload-queue";
+import { useIdempotencyKey } from "@/lib/idempotency";
+import { takePhoto, uploadDamagePhoto } from "@/lib/photo-upload";
 
 const VIEWS: { value: DamageView; label: string }[] = [
   { value: "front", label: "Front" },
@@ -68,6 +70,9 @@ export function ReportDamageView({
   const [note, setNote] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Reused on every retry of this report, so a queued or retried
+  // report never lands twice; see useIdempotencyKey().
+  const reportKey = useIdempotencyKey();
   // Set once the damage row itself is created for the closing phase —
   // from that point on there's no more "cancel": the report is already
   // real server-side, only its required photo is still missing. This
@@ -102,6 +107,34 @@ export function ReportDamageView({
     if (!position) return;
     setIsSubmitting(true);
     setError(null);
+    // Mid-route damage is the one report the brief lets wait for signal
+    // (§9, §17): stored on the phone first, sent when there is a
+    // connection, never blocking the driver. Opening damage is needed
+    // right away (its id goes into the confirmation) and closing damage
+    // gates ending the trip, so those two still go straight out.
+    if (phase === "mid_route" && tripId) {
+      try {
+        await enqueue({
+          kind: "damage-report",
+          vehicleId,
+          input: {
+            view,
+            positionX: position.x,
+            positionY: position.y,
+            tripId,
+            reportedPhase: "mid_route",
+            note: note.trim() || undefined,
+            capturedAt: new Date().toISOString(),
+          },
+        });
+        onDone();
+      } catch {
+        setError("Could not save this report on the phone. Try again.");
+      } finally {
+        setIsSubmitting(false);
+      }
+      return;
+    }
     try {
       const report = await reportDamage(vehicleId, {
         view,
@@ -116,7 +149,9 @@ export function ReportDamageView({
         // which is what the register is.
         reportedPhase: tripId ? phase : undefined,
         note: note.trim() || undefined,
+        idempotencyKey: reportKey.current(),
       });
+      reportKey.done();
       if (phase === "closing") {
         // Move into the mandatory photo stage rather than finishing —
         // the report already exists server-side at this point.
@@ -136,10 +171,10 @@ export function ReportDamageView({
     setPhotoError(null);
     let photo;
     try {
-      photo = await pickPhoto();
+      photo = await takePhoto();
     } catch (err) {
       setPhotoStatus("error");
-      setPhotoError(err instanceof Error ? err.message : "Could not open the photo picker.");
+      setPhotoError(err instanceof Error ? err.message : "Could not open the camera.");
       return;
     }
     if (!photo) return; // driver cancelled the picker — still on the photo stage, can retry
@@ -181,7 +216,7 @@ export function ReportDamageView({
           {photoStatus === "uploading" ? (
             <ActivityIndicator color="#fff" />
           ) : (
-            <ThemedText style={styles.buttonText}>
+            <ThemedText type="button">
               {photoStatus === "error" ? "Retry photo" : "Take or choose a photo"}
             </ThemedText>
           )}
@@ -263,7 +298,7 @@ export function ReportDamageView({
         multiline
         numberOfLines={2}
         editable={!isSubmitting}
-        style={[styles.input, { color: theme.text, borderColor: theme.backgroundSelected }]}
+        style={[styles.input, { color: theme.text, borderColor: theme.backgroundSelected, backgroundColor: theme.backgroundElement }]}
       />
 
       {error && (
@@ -284,7 +319,7 @@ export function ReportDamageView({
         {isSubmitting ? (
           <ActivityIndicator color="#fff" />
         ) : (
-          <ThemedText style={styles.buttonText}>
+          <ThemedText type="button">
             {phase === "closing" ? "Continue to photo" : "Report damage"}
           </ThemedText>
         )}
@@ -307,7 +342,7 @@ const styles = StyleSheet.create({
     flexBasis: "47%",
     flexGrow: 1,
     borderWidth: 2,
-    borderRadius: Spacing.three,
+    borderRadius: Radius.control,
     paddingVertical: Spacing.three,
     alignItems: "center",
     justifyContent: "center",
@@ -333,7 +368,7 @@ const styles = StyleSheet.create({
   },
   input: {
     borderWidth: 1,
-    borderRadius: Spacing.three,
+    borderRadius: Radius.field,
     paddingHorizontal: Spacing.three,
     paddingVertical: Spacing.three,
     fontSize: 16,
@@ -342,12 +377,11 @@ const styles = StyleSheet.create({
   error: { textAlign: "center", marginTop: Spacing.two },
   button: {
     marginTop: Spacing.three,
-    borderRadius: Spacing.three,
+    borderRadius: Radius.control, minHeight: BUTTON_HEIGHT,
     paddingVertical: Spacing.three,
     alignItems: "center",
     justifyContent: "center",
   },
   buttonDisabled: { opacity: 0.6 },
-  buttonText: { color: "#fff", fontWeight: "600", fontSize: 16 },
   secondaryButton: { alignItems: "center", paddingVertical: Spacing.three },
 });
