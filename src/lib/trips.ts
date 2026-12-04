@@ -61,7 +61,14 @@ export function startTrip(input: {
 /** `idempotencyKey`: one per logical attempt, reused on retry. See useIdempotencyKey(). */
 export function endTrip(
   tripId: string,
-  input: { vehicleId: string; endOdometer: number; acknowledgedDamageIds?: string[]; idempotencyKey: string },
+  input: {
+    vehicleId: string;
+    endOdometer: number;
+    acknowledgedDamageIds?: string[];
+    /** The driver confirmed the reading past the plausibility warning (fleetly#19). */
+    endOdometerOverridden?: boolean;
+    idempotencyKey: string;
+  },
 ): Promise<{ id: string; state: "completed"; endedAt: string; distance: number }> {
   return apiFetch(`/trips/${tripId}/end`, {
     method: "POST",
