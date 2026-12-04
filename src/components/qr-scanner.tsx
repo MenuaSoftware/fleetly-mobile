@@ -101,7 +101,7 @@ export function QrScanner({
     onScanned(parsed.value);
   }
 
-  const label = kind === "badge" ? "badge" : "vehicle";
+  const label = kind;
 
   if (!permission) {
     // Permissions still loading — expo-camera returns null on the very
