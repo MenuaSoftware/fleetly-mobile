@@ -9,6 +9,7 @@ import { TripSummary } from "@/lib/trips";
 import { ReportDamageView } from "@/components/report-damage-view";
 import { ReportIncidentView } from "@/components/report-incident-view";
 import { MyDocumentsView } from "@/components/my-documents-view";
+import { QueueStatus } from "@/components/queue-status";
 
 /**
  * The open trip: report damage or an incident mid-route, see documents,
@@ -94,9 +95,10 @@ export function ActiveTripView({ trip, onEnded }: { trip: TripSummary; onEnded: 
       </ThemedView>
       {damageJustReported && (
         <ThemedText themeColor="textSecondary" type="small" style={styles.hint}>
-          Damage reported — your dispatcher can see it.
+          Damage saved. It reaches your dispatcher as soon as there is signal.
         </ThemedText>
       )}
+      <QueueStatus />
       {incidentJustReported && (
         <ThemedText themeColor="textSecondary" type="small" style={styles.hint}>
           Incident sent to your dispatcher.

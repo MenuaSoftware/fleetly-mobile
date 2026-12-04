@@ -9,6 +9,8 @@ export interface ReportDamageInput {
   tripId?: string;
   reportedPhase?: "opening" | "mid_route" | "closing";
   note?: string;
+  /** When the driver made the report. Sent so a report that waited in the offline queue keeps its real time. */
+  capturedAt?: string;
   /** One per logical report, reused on retry. See useIdempotencyKey(). */
   idempotencyKey: string;
 }
